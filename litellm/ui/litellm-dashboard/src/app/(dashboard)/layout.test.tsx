@@ -24,16 +24,10 @@ vi.mock("@/lib/telemetry/uiEvents", () => ({
   recordUiEvent: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("@/app/(dashboard)/telemetry/_components/TelemetryEnvBanner", () => ({ default: () => null }));
-
 vi.mock("next/navigation", () => ({
   useRouter: vi.fn(() => ({ push: vi.fn(), replace: replaceMock })),
   useSearchParams: vi.fn(() => searchParamsValue),
   usePathname: vi.fn(),
-}));
-
-vi.mock("@/components/liteadmin/LiteAdmin", () => ({
-  LiteAdminFrame: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 vi.mock("@/components/DashboardHeader", () => ({

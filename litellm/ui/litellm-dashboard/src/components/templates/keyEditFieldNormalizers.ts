@@ -101,15 +101,3 @@ export const moveBudgetAlertEmailsOutOfMetadataJson = (
   const keptRows = (currentRows ?? []).filter((row) => !movedThresholds.includes(row.threshold));
   return { metadata: JSON.stringify(metadata, null, 2), rows: [...keptRows, ...typedRows], movedThresholds };
 };
-
-export const currentValuePlaceholder = (
-  premiumUser: boolean,
-  current: unknown,
-  premiumHint: string,
-  emptyHint: string,
-): string => {
-  if (!premiumUser) return premiumHint;
-  return Array.isArray(current) && current.length > 0
-    ? i18n.t("keyDetail.keyEditFieldNormalizers.currentValue", { values: current.join(", ") })
-    : emptyHint;
-};

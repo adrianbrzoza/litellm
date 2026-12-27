@@ -3,8 +3,6 @@ import { useHealthReadinessDetails } from "@/app/(dashboard)/hooks/healthReadine
 import { useControlPlane } from "@/contexts/ControlPlaneContext";
 import { useDisableBlogPosts } from "@/app/(dashboard)/hooks/useDisableBlogPosts";
 import { useDisableBouncingIcon } from "@/app/(dashboard)/hooks/useDisableBouncingIcon";
-import { useDisableLiteAdmin } from "@/app/(dashboard)/hooks/useDisableLiteAdmin";
-import { ARIA_AGENT_LABEL } from "@/components/liteadmin/aria-brand";
 import { useDisableShowNewBadge } from "@/app/(dashboard)/hooks/useDisableShowNewBadge";
 import { useDisableShowPrompts } from "@/app/(dashboard)/hooks/useDisableShowPrompts";
 import LanguageField from "./LanguageField";
@@ -20,11 +18,10 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/cva.config";
 import { uiHref } from "@/utils/uiHref";
-import { isProxyAdminRole } from "@/utils/roles";
-import { ChevronsUpDown, Crown, IdCard, KeyRound, LogOut, Mail, ShieldCheck } from "lucide-react";
+import { ChevronsUpDown, IdCard, KeyRound, LogOut, Mail, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { productNames } from "@/i18n/untranslated/productNames";
 
 const RELEASE_NOTES_URL = "https://docs.litellm.ai/release_notes";
@@ -91,17 +88,7 @@ interface SidebarAccountMenuProps {
 }
 
 const SidebarAccountMenu: React.FC<SidebarAccountMenuProps> = ({ onLogout, collapsed = false }) => {
-  const {
-    userId,
-    userEmail,
-    userAlias,
-    userRole: role,
-    userRoleLabel: userRole,
-    isViewOnly,
-    premiumUser,
-    accessToken,
-    loginMethod,
-  } = useAuthorized();
+  const { userId, userEmail, userAlias, userRoleLabel: userRole, accessToken, loginMethod } = useAuthorized();
   const { t } = useTranslation();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
@@ -112,8 +99,6 @@ const SidebarAccountMenu: React.FC<SidebarAccountMenuProps> = ({ onLogout, colla
   const disableBlogPosts = useDisableBlogPosts();
   const disableBouncingIcon = useDisableBouncingIcon();
   const disableShowNewBadge = useDisableShowNewBadge();
-  const [disableLiteAdmin, setDisableLiteAdmin] = useDisableLiteAdmin(userId);
-  const canUseLiteAdmin = userId && !isViewOnly && isProxyAdminRole(role);
   const lensPrivacyUserId = !controlPlane && open && accessToken ? userId : null;
 
   const setFlag = (key: string, checked: boolean) => {
@@ -223,19 +208,6 @@ const SidebarAccountMenu: React.FC<SidebarAccountMenuProps> = ({ onLogout, colla
         </div>
 
         <div className="flex flex-col px-3 py-2">
-          <InfoRow icon={<Crown className="size-[17px]" />} label={t("shell.sidebarAccountMenu.tier")}>
-            {premiumUser ? (
-              <Badge variant="outline" className="gap-1 border-warning/30 bg-warning/10 text-warning">
-                <Crown />
-                {t("shell.sidebarAccountMenu.premium")}
-              </Badge>
-            ) : (
-              <Badge variant="secondary" className="gap-1" title={t("shell.sidebarAccountMenu.upgradeHint")}>
-                <Crown />
-                {t("shell.sidebarAccountMenu.standard")}
-              </Badge>
-            )}
-          </InfoRow>
           <InfoRow icon={<ShieldCheck className="size-[17px]" />} label={t("shell.sidebarAccountMenu.role")}>
             <Badge variant="secondary">{userRole}</Badge>
           </InfoRow>
@@ -262,19 +234,6 @@ const SidebarAccountMenu: React.FC<SidebarAccountMenuProps> = ({ onLogout, colla
               />
             </div>
           ))}
-          {premiumUser === true && canUseLiteAdmin && (
-            <div className="flex h-[38px] items-center justify-between gap-3 px-3">
-              <span className="text-[13px] text-foreground">
-                <Trans i18nKey="shell.sidebarAccountMenu.hideAria" components={{ name: <>{ARIA_AGENT_LABEL}</> }} />
-              </span>
-              <Switch
-                size="sm"
-                checked={disableLiteAdmin}
-                onCheckedChange={setDisableLiteAdmin}
-                aria-label={t("shell.sidebarAccountMenu.toggleHideAria", { name: ARIA_AGENT_LABEL })}
-              />
-            </div>
-          )}
           <LanguageField />
         </div>
 

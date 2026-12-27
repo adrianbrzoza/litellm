@@ -405,7 +405,7 @@ describe("AddModelForm", () => {
     expect(modelCreateCall).toHaveBeenCalledOnce();
   });
 
-  it("should show proxy admin only (not team admin) - should not see Select Team dropdown unless switch is toggled", async () => {
+  it("does not offer the Team-BYOK switch or team picker to a proxy admin", async () => {
     const mockUseAuthorized = vi.mocked(await import("@/app/(dashboard)/hooks/useAuthorized"));
     mockUseAuthorized.default.mockReturnValue(mockAuthorizedUser("proxy_admin", "user-1", true));
 
@@ -415,20 +415,11 @@ describe("AddModelForm", () => {
 
     await screen.findByText("Provider");
 
-    expect(screen.queryByText("Team Selection Required")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Team-BYOK Model" })).not.toBeInTheDocument();
     expect(screen.queryByText("Select Team")).not.toBeInTheDocument();
-
-    const teamSwitch = screen.getByRole("switch");
-    expect(teamSwitch).toBeInTheDocument();
-
-    expect(screen.queryByText("Select Team")).not.toBeInTheDocument();
-
-    await userEvent.click(teamSwitch);
-
-    expect(await screen.findByText("Select Team")).toBeInTheDocument();
   });
 
-  it("should show proxy admin who is also team admin - should not see Select Team dropdown unless switch is toggled", async () => {
+  it("does not offer the Team-BYOK switch or team picker to a proxy admin who is also a team admin", async () => {
     const mockUseAuthorized = vi.mocked(await import("@/app/(dashboard)/hooks/useAuthorized"));
     mockUseAuthorized.default.mockReturnValue(mockAuthorizedUser("proxy_admin", "user-1", true));
 
@@ -438,17 +429,8 @@ describe("AddModelForm", () => {
 
     await screen.findByText("Provider");
 
-    expect(screen.queryByText("Team Selection Required")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Team-BYOK Model" })).not.toBeInTheDocument();
     expect(screen.queryByText("Select Team")).not.toBeInTheDocument();
-
-    const teamSwitch = screen.getByRole("switch");
-    expect(teamSwitch).toBeInTheDocument();
-
-    expect(screen.queryByText("Select Team")).not.toBeInTheDocument();
-
-    await userEvent.click(teamSwitch);
-
-    expect(await screen.findByText("Select Team")).toBeInTheDocument();
   });
 
   it("should show team admin (not proxy admin) - should see alert and team select, must select team before seeing remaining fields", async () => {
@@ -603,35 +585,6 @@ describe("AddModelForm", () => {
     const footer = dialog.querySelector('[data-slot="dialog-footer"]');
     expect(footer).not.toBeNull();
     expect(footer!.textContent?.trim()).toBe("Close");
-  });
-
-  describe("the enterprise gate on the Team-BYOK switch", () => {
-    const renderForm = async (premiumUser: boolean) => {
-      const mockUseAuthorized = vi.mocked(await import("@/app/(dashboard)/hooks/useAuthorized"));
-      mockUseAuthorized.default.mockReturnValue(mockAuthorizedUser("proxy_admin", "user-1", premiumUser));
-      renderWithProviders(<AddModelForm {...createTestProps()} />);
-      return screen.findByRole("switch", { name: "Team-BYOK Model" });
-    };
-
-    it("explains the gate on hover even though the switch it sits on is disabled", async () => {
-      const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
-      const teamOnlySwitch = await renderForm(false);
-      expect(teamOnlySwitch).toHaveAttribute("aria-disabled", "true");
-
-      await user.hover(teamOnlySwitch);
-
-      expect(await screen.findByText(/enterprise-only feature/)).toBeInTheDocument();
-    });
-
-    it("says nothing on hover once the user is premium", async () => {
-      const user = userEvent.setup();
-      const teamOnlySwitch = await renderForm(true);
-      expect(teamOnlySwitch).not.toHaveAttribute("aria-disabled", "true");
-
-      await user.hover(teamOnlySwitch);
-
-      expect(screen.queryByText(/enterprise-only feature/)).not.toBeInTheDocument();
-    });
   });
 
   describe("workload identity federation entry point", () => {

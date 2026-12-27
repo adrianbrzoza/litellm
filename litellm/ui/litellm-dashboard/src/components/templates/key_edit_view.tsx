@@ -1,7 +1,5 @@
 import { canDetachKeyProject, KeyProjectField } from "./KeyProjectField";
-import GuardrailSelector from "@/components/guardrails/GuardrailSelector";
 import { useOrganizations } from "@/app/(dashboard)/hooks/organizations/useOrganizations";
-import PolicySelector from "@/components/policies/PolicySelector";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -13,25 +11,18 @@ import { FormField } from "@/components/shared/form/FormField";
 import { SearchSelect, SearchSelectOption } from "@/components/shared/SearchSelect";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { hasCapability } from "../../utils/capabilities";
-import { isProxyAdminRole, rolesWithWriteAccess } from "../../utils/roles";
+import { isProxyAdminRole } from "../../utils/roles";
 import AccessGroupSelector from "../common_components/AccessGroupSelector";
 import BudgetDurationDropdown from "../common_components/budget_duration_dropdown";
 import { mapInternalToDisplayNames } from "../callback_info_helpers";
 import KeyLifecycleSettings from "../common_components/KeyLifecycleSettings";
 import ModelAliasManager from "../common_components/ModelAliasManager";
-import PassThroughRoutesSelector from "../common_components/PassThroughRoutesSelector";
 import OrganizationDropdown from "../common_components/OrganizationDropdown";
 import RouterSettingsAccordion, { RouterSettingsAccordionRef } from "../common_components/RouterSettingsAccordion";
 import { routerSettingsEditorValue, routerSettingsUpdate } from "../common_components/routerSettingsPayload";
 import { estimateTooltips, withNormalizedEstimates } from "./estimatedOutputTokens";
 import { keyAliasesUpdate, storedKeyAliases } from "./keyAliasesPayload";
-import {
-  currentValuePlaceholder,
-  keyTypeFromRoutes,
-  modelSentinelOptions,
-  parseAllowedRoutes,
-} from "./keyEditFieldNormalizers";
+import { keyTypeFromRoutes, modelSentinelOptions, parseAllowedRoutes } from "./keyEditFieldNormalizers";
 import {
   KeyAgentAndSkillFields,
   KeyBudgetNumberField,
@@ -59,7 +50,6 @@ import {
   keyOffersEndUserBudget,
   storedEndUserBudgetId,
 } from "../key_team_helpers/endUserBudgetPayload";
-import { ModelMaxBudgetField } from "../key_team_helpers/ModelMaxBudgetEditor";
 import {
   ModelRateLimitEditor,
   type ModelRateLimitEntry,
@@ -81,14 +71,13 @@ import { KeyResponse } from "../key_team_helpers/key_list";
 import MCPServerSelector from "../mcp_server_management/MCPServerSelector";
 import MCPToolPermissions from "../mcp_server_management/MCPToolPermissions";
 import { toast } from "@/lib/toast";
-import { getPromptsList, modelAvailableCall, tagListCall } from "../networking";
+import { modelAvailableCall, tagListCall } from "../networking";
 import { useControlPlane } from "@/contexts/ControlPlaneContext";
 import { fetchTeamModels } from "../organisms/create_key_button";
 import NumericalInput from "../shared/numerical_input";
 import { MultiSelect } from "../shared/MultiSelect";
 import { TagsInput } from "@/app/(dashboard)/guardrails/_components/content_filter/TagsInput";
 import { Tag } from "../tag_management/types";
-import EditLoggingSettings from "../team/EditLoggingSettings";
 import { useZodForm } from "@/lib/forms/useZodForm";
 import { SemanticCacheJsonControls } from "@/components/shared/SemanticCacheControls";
 import VectorStoreSelector from "../vector_store_management/VectorStoreSelector";
@@ -102,7 +91,6 @@ interface KeyEditViewProps {
   accessToken: string | null;
   userID: string | null;
   userRole: string | null;
-  premiumUser?: boolean;
   editingMemberKeyAsTeamAdmin?: boolean;
   isViewOnly?: boolean;
 }
@@ -119,15 +107,11 @@ function KeyEditSession({
   accessToken,
   userID,
   userRole,
-  premiumUser = false,
   editingMemberKeyAsTeamAdmin = false,
   isViewOnly = false,
 }: KeyEditViewProps) {
   const { t } = useTranslation();
-  const canEditGuardrails = premiumUser || (userRole != null && rolesWithWriteAccess.includes(userRole));
   const controlPlane = useControlPlane();
-  const canViewPolicies = !controlPlane && hasCapability(userRole, "viewPolicies");
-  const canViewPrompts = !controlPlane && hasCapability(userRole, "viewPrompts");
   const canEditEstimates = userRole != null && isProxyAdminRole(userRole);
   const estimateTooltip = estimateTooltips(canEditEstimates);
   const form = useZodForm<KeyEditFormValues, KeyEditFormValues>(keyEditFormSchema, {
@@ -136,7 +120,6 @@ function KeyEditSession({
     resetOptions: { keepDirtyValues: true },
   });
   const { dirtyFields } = form.formState;
-  const [promptsList, setPromptsList] = useState<string[]>([]);
   const [tagsList, setTagsList] = useState<Record<string, Tag>>({});
   const team = teams?.find((team) => team.team_id === keyData.team_id);
   const [availableModels, setAvailableModels] = useState<string[]>([]);
@@ -205,19 +188,8 @@ function KeyEditSession({
       }
     };
 
-    const fetchPrompts = async () => {
-      if (!accessToken) return;
-      try {
-        const response = await getPromptsList(accessToken);
-        setPromptsList(Array.from(new Set(response.prompts.map((prompt) => prompt.prompt_id))));
-      } catch (error) {
-        console.error("Failed to fetch prompts:", error);
-      }
-    };
-
-    if (canViewPrompts) fetchPrompts();
     fetchModels();
-  }, [userID, userRole, accessToken, team, keyData.team_id, canViewPrompts]);
+  }, [userID, userRole, accessToken, team, keyData.team_id]);
 
   // Sync disabled callbacks with form when component mounts
   useEffect(() => {
@@ -416,8 +388,6 @@ function KeyEditSession({
     return form.handleSubmit((values) =>
       handleSubmit(
         toSubmittedValues(values, {
-          canViewPolicies,
-          canViewPrompts,
           allowedIpsChanged: isProxyAdminRole(userRole ?? "") && form.getFieldState("allowed_ips").isDirty,
         }),
       ),
@@ -592,16 +562,6 @@ function KeyEditSession({
             <BudgetWindowsEditor value={budgetLimits} onChange={setBudgetLimits} />
           </Field>
 
-          <ModelMaxBudgetField
-            key={keyData.token}
-            premiumUser={premiumUser}
-            value={modelBudget.value}
-            onChange={modelBudget.setValue}
-            availableModels={availableModels}
-            usage={keyData.model_max_budget_usage}
-            hint={t("keyDetail.keyEditView.fields.modelMaxBudgetHint")}
-          />
-
           <Field>
             <FieldLabel>
               {labelWithHint(
@@ -720,60 +680,6 @@ function KeyEditSession({
             <TagRateLimitEditor value={tagRateLimits} onChange={setTagRateLimits} />
           </Field>
 
-          <FormField control={form.control} name="guardrails" label={t("keyDetail.keyEditView.fields.guardrails")}>
-            {({ value, onChange }) =>
-              accessToken ? (
-                <GuardrailSelector
-                  onChange={onChange}
-                  value={value as string[] | undefined}
-                  accessToken={accessToken}
-                  disabled={!canEditGuardrails}
-                />
-              ) : (
-                <div />
-              )
-            }
-          </FormField>
-
-          {userRole != null && isProxyAdminRole(userRole) && (
-            <FormField
-              control={form.control}
-              name="disable_global_guardrails"
-              label={labelWithHint(
-                t("keyDetail.keyEditView.fields.disableGlobalGuardrails"),
-                t("keyDetail.keyEditView.fields.disableGlobalGuardrailsHint"),
-              )}
-            >
-              {({ value, onChange, ref: _ref, ...field }) => (
-                <Switch {...field} checked={Boolean(value)} onCheckedChange={onChange} disabled={!canEditGuardrails} />
-              )}
-            </FormField>
-          )}
-
-          {canViewPolicies && (
-            <FormField
-              control={form.control}
-              name="policies"
-              label={labelWithHint(
-                t("keyDetail.keyEditView.fields.policies"),
-                t("keyDetail.keyEditView.fields.policiesHint"),
-              )}
-            >
-              {({ value, onChange }) =>
-                accessToken ? (
-                  <PolicySelector
-                    onChange={onChange}
-                    value={value as string[] | undefined}
-                    accessToken={accessToken}
-                    disabled={!premiumUser}
-                  />
-                ) : (
-                  <div />
-                )
-              }
-            </FormField>
-          )}
-
           <FormField control={form.control} name="tags" label={t("keyDetail.keyEditView.fields.tags")}>
             {({ value, onChange, id }) => (
               <TagsInput
@@ -785,37 +691,6 @@ function KeyEditSession({
               />
             )}
           </FormField>
-
-          {canViewPrompts && (
-            <FormField
-              control={form.control}
-              name="prompts"
-              label={
-                premiumUser
-                  ? t("keyDetail.keyEditView.fields.prompts")
-                  : labelWithHint(
-                      t("keyDetail.keyEditView.fields.prompts"),
-                      t("keyDetail.keyEditView.fields.promptsPremiumHint"),
-                    )
-              }
-            >
-              {({ value, onChange, id }) => (
-                <TagsInput
-                  id={id}
-                  value={(value as string[] | undefined) ?? []}
-                  onValueChange={onChange}
-                  options={promptsList.map((name) => ({ value: name, label: name }))}
-                  disabled={!premiumUser}
-                  placeholder={currentValuePlaceholder(
-                    premiumUser,
-                    keyData.metadata?.prompts,
-                    t("keyDetail.keyEditView.fields.promptsPremiumPlaceholder"),
-                    t("keyDetail.keyEditView.fields.promptsPlaceholder"),
-                  )}
-                />
-              )}
-            </FormField>
-          )}
 
           <FormField
             control={form.control}
@@ -830,34 +705,6 @@ function KeyEditSession({
                 value={value as string[] | undefined}
                 onChange={onChange}
                 placeholder={t("keyDetail.keyEditView.fields.accessGroupsPlaceholder")}
-              />
-            )}
-          </FormField>
-
-          <FormField
-            control={form.control}
-            name="allowed_passthrough_routes"
-            label={
-              premiumUser
-                ? t("keyDetail.keyEditView.fields.allowedPassThroughRoutes")
-                : labelWithHint(
-                    t("keyDetail.keyEditView.fields.allowedPassThroughRoutes"),
-                    t("keyDetail.keyEditView.fields.allowedPassThroughRoutesPremiumHint"),
-                  )
-            }
-          >
-            {({ value, onChange }) => (
-              <PassThroughRoutesSelector
-                value={value as string[] | undefined}
-                onChange={onChange}
-                accessToken={accessToken || ""}
-                placeholder={currentValuePlaceholder(
-                  premiumUser,
-                  keyData.metadata?.allowed_passthrough_routes,
-                  t("keyDetail.keyEditView.fields.allowedPassThroughRoutesPremiumPlaceholder"),
-                  t("keyDetail.keyEditView.fields.allowedPassThroughRoutesPlaceholder"),
-                )}
-                disabled={!premiumUser}
               />
             )}
           </FormField>
@@ -964,21 +811,6 @@ function KeyEditSession({
               value={routerSettingsEditorValue(keyData.router_settings)}
             />
           </Field>
-
-          <FormField
-            control={form.control}
-            name="logging_settings"
-            label={t("keyDetail.keyEditView.fields.loggingSettings")}
-          >
-            {({ value, onChange }) => (
-              <EditLoggingSettings
-                value={(value as unknown[] | undefined) ?? []}
-                onChange={onChange}
-                disabledCallbacks={disabledCallbacks}
-                onDisabledCallbacksChange={handleDisabledCallbacksChange}
-              />
-            )}
-          </FormField>
 
           {!editingMemberKeyAsTeamAdmin && (
             <FormField control={form.control} name="metadata">

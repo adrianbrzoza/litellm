@@ -52,7 +52,6 @@ const SETTINGS: Setting[] = [
 const renderForm = (
   overrides: {
     settings?: Setting[];
-    premiumUser?: boolean;
     handleSubmit?: (values: Record<string, unknown>) => void;
     handleInputChange?: (fieldName: string, newValue: unknown) => void;
     handleResetField?: (fieldName: string, index: number) => void;
@@ -69,7 +68,6 @@ const renderForm = (
           handleInputChange={handleInputChange}
           handleResetField={handleResetField}
           handleSubmit={handleSubmit}
-          premiumUser={overrides.premiumUser ?? false}
         />
       </tbody>
     </table>,
@@ -202,33 +200,19 @@ describe("DynamicForm change notifications", () => {
   });
 });
 
-describe("DynamicForm premium gating", () => {
-  it("hides the control behind an upsell and registers no value when the user is not premium", async () => {
+describe("DynamicForm premium fields", () => {
+  it("hides premium-only fields and submits nothing when only those fields exist", async () => {
     const user = userEvent.setup();
     const { handleSubmit } = renderForm({
       settings: [{ ...SETTINGS[1], premium_field: true }],
-      premiumUser: false,
     });
 
-    expect(screen.getByText(/Enterprise Feature/)).toBeInTheDocument();
+    expect(screen.queryByText(/Enterprise Feature/)).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue("us-east")).not.toBeInTheDocument();
 
     await submit(user);
 
     expect(handleSubmit).not.toHaveBeenCalled();
-  });
-
-  it("renders the real control for a premium user on a premium field", async () => {
-    const user = userEvent.setup();
-    const { handleSubmit } = renderForm({
-      settings: [{ ...SETTINGS[1], premium_field: true }],
-      premiumUser: true,
-    });
-
-    await user.type(screen.getByDisplayValue("us-east"), "Q");
-    await submit(user);
-
-    expect(handleSubmit).toHaveBeenCalledWith({ region_name: "us-eastQ" });
   });
 });
 

@@ -3,18 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseSelectOption, renderWithProviders, testQueryClient } from "../../../tests/test-utils";
 import { KeyResponse } from "../key_team_helpers/key_list";
-import { MODEL_MAX_BUDGET_PREMIUM_HINT } from "../key_team_helpers/ModelMaxBudgetEditor";
-import i18n from "@/i18n/i18n";
-import {
-  fetchMCPServers,
-  getPassThroughEndpointsCall,
-  getPoliciesList,
-  getUiSettings,
-  getPromptsList,
-  listMCPTools,
-  modelAvailableCall,
-  vectorStoreListCall,
-} from "../networking";
+import { fetchMCPServers, getUiSettings, listMCPTools, modelAvailableCall, vectorStoreListCall } from "../networking";
 import { toast } from "@/lib/toast";
 import { KeyEditView } from "./key_edit_view";
 import { teamAdminMemberKeyPayload } from "./teamAdminMemberKeyPayload";
@@ -439,102 +428,6 @@ describe("KeyEditView", () => {
     testQueryClient.removeQueries({ queryKey: ["uiSettings"] });
   });
 
-  describe("policy and prompt fields", () => {
-    const renderAs = (userRole: string) =>
-      renderWithProviders(
-        <KeyEditView
-          keyData={MOCK_KEY_DATA}
-          onCancel={() => {}}
-          onSubmit={async () => {}}
-          accessToken="test-token"
-          userID="user-123"
-          userRole={userRole}
-          premiumUser={true}
-        />,
-      );
-
-    it("locks the prompts control for a non-premium admin so an unsavable value cannot be entered", async () => {
-      renderWithProviders(
-        <KeyEditView
-          keyData={MOCK_KEY_DATA}
-          onCancel={() => {}}
-          onSubmit={async () => {}}
-          accessToken={"test-token"}
-          userID={"test-user"}
-          userRole={"Admin"}
-          premiumUser={false}
-        />,
-      );
-
-      const prompts = await screen.findByLabelText(/Prompts/);
-      expect(prompts).toBeDisabled();
-
-      await userEvent.type(prompts, "sneaky-prompt{Enter}");
-
-      expect(screen.queryByLabelText("sneaky-prompt")).not.toBeInTheDocument();
-    });
-
-    it("leaves the prompts control usable for a premium admin", async () => {
-      renderWithProviders(
-        <KeyEditView
-          keyData={MOCK_KEY_DATA}
-          onCancel={() => {}}
-          onSubmit={async () => {}}
-          accessToken={"test-token"}
-          userID={"test-user"}
-          userRole={"Admin"}
-          premiumUser={true}
-        />,
-      );
-
-      const prompts = await screen.findByLabelText(/Prompts/);
-      expect(prompts).toBeEnabled();
-
-      await userEvent.type(prompts, "allowed-prompt{Enter}");
-
-      expect(await screen.findByLabelText("allowed-prompt")).toBeInTheDocument();
-    });
-
-    it("should render both fields and load prompts for an admin", async () => {
-      renderAs("Admin");
-
-      await waitFor(() => {
-        expect(getPromptsList).toHaveBeenCalledWith("test-token");
-      });
-      expect(screen.getByText("Prompts", { selector: "label" })).toBeInTheDocument();
-      expect(screen.getByText("Policies")).toBeInTheDocument();
-    });
-
-    it("lists a prompt existing in several environments once in the dropdown", async () => {
-      vi.mocked(getPromptsList).mockResolvedValueOnce({
-        prompts: [
-          { prompt_id: "envgreet", litellm_params: {}, prompt_info: { prompt_type: "db" }, environment: "development" },
-          { prompt_id: "envgreet", litellm_params: {}, prompt_info: { prompt_type: "db" }, environment: "production" },
-        ],
-      });
-
-      renderAs("Admin");
-
-      const prompts = await screen.findByLabelText(/Prompts/);
-      await userEvent.type(prompts, "envgreet");
-
-      expect(await screen.findAllByRole("option", { name: "envgreet" })).toHaveLength(1);
-    });
-
-    it("should omit both fields and fire neither admin-only request for an internal user", async () => {
-      renderAs("Internal User");
-
-      await waitFor(() => {
-        expect(modelAvailableCall).toHaveBeenCalled();
-      });
-
-      expect(getPromptsList).not.toHaveBeenCalled();
-      expect(getPoliciesList).not.toHaveBeenCalled();
-      expect(screen.queryByText("Prompts", { selector: "label" })).not.toBeInTheDocument();
-      expect(screen.queryByText("Policies")).not.toBeInTheDocument();
-    });
-  });
-
   it("should call onCancel without submitting the form when cancel button is clicked", async () => {
     const onCancelMock = vi.fn();
     const onSubmitMock = vi.fn().mockResolvedValue(undefined);
@@ -764,24 +657,6 @@ describe("KeyEditView", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Models field is disabled for this key type")).toBeInTheDocument();
-    });
-  });
-
-  it("should disable guardrails selector when user is not premium and has no write access role", async () => {
-    renderWithProviders(
-      <KeyEditView
-        keyData={MOCK_KEY_DATA}
-        onCancel={() => {}}
-        onSubmit={async () => {}}
-        accessToken={"test-token"}
-        userID={""}
-        userRole={""}
-        premiumUser={false}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText("Guardrails")).toBeInTheDocument();
     });
   });
 
@@ -1563,53 +1438,6 @@ describe("KeyEditView", () => {
     // Same hazard as the user edit form: keyData changes while this component
     // stays mounted (the effect re-seeds the form for exactly that reason), and
     // the editor's rows live in state seeded once.
-    it("re-seeds the editor when a different key is loaded", async () => {
-      const withBudget = (limit: number, token: string) => ({
-        ...MOCK_KEY_DATA,
-        token,
-        model_max_budget: { "gpt-4": { budget_limit: limit, time_period: "1h" } },
-      });
-
-      const { rerender } = renderWithProviders(
-        <KeyEditView
-          keyData={withBudget(5, "tok-a")}
-          onCancel={() => {}}
-          onSubmit={vi.fn().mockResolvedValue(undefined)}
-          accessToken={"test-token"}
-          userID={"test-user"}
-          userRole={"admin"}
-          premiumUser={true}
-        />,
-      );
-      expect(await screen.findByPlaceholderText("Max Budget")).toHaveValue(5);
-
-      rerender(
-        <KeyEditView
-          keyData={withBudget(99, "tok-b")}
-          onCancel={() => {}}
-          onSubmit={vi.fn().mockResolvedValue(undefined)}
-          accessToken={"test-token"}
-          userID={"test-user"}
-          userRole={"admin"}
-          premiumUser={true}
-        />,
-      );
-
-      expect(await screen.findByPlaceholderText("Max Budget")).toHaveValue(99);
-    });
-
-    it("should say why the editor is locked when the proxy has no enterprise license", async () => {
-      renderWith(false);
-
-      expect(await screen.findByText(i18n.t(MODEL_MAX_BUDGET_PREMIUM_HINT))).toBeInTheDocument();
-    });
-
-    it("should leave the editor usable when the proxy has one", async () => {
-      renderWith(true);
-
-      expect(await screen.findByText(/Cap spend per model over its own window/)).toBeInTheDocument();
-      expect(screen.queryByText(i18n.t(MODEL_MAX_BUDGET_PREMIUM_HINT))).not.toBeInTheDocument();
-    });
 
     // /key/update validates model_max_budget whenever the field is present and
     // rejects it without a license, so re-sending an untouched budget would turn
@@ -2701,13 +2529,8 @@ describe("KeyEditView", () => {
     throttle_on_budget_exceeded: false,
     enable_prompt_caching: false,
     max_parallel_requests: 10,
-    guardrails: undefined,
-    disable_global_guardrails: false,
-    policies: undefined,
     tags: ["test-tag"],
-    prompts: undefined,
     access_group_ids: [],
-    allowed_passthrough_routes: undefined,
     vector_stores: [],
     mcp_servers_and_groups: { servers: [], accessGroups: [], toolsets: [] },
     mcp_tool_permissions: {},
@@ -2715,7 +2538,6 @@ describe("KeyEditView", () => {
     skills: [],
     organization_id: null,
     team_id: null,
-    logging_settings: [],
     metadata: "{}",
     duration: "30d",
     token: "test-token-123",
@@ -2778,7 +2600,7 @@ describe("KeyEditView", () => {
       const payload = onSubmitMock.mock.calls[0][0];
       expect(payload).not.toHaveProperty("policies");
       expect(payload).not.toHaveProperty("prompts");
-      expect(payload).toHaveProperty("guardrails");
+      expect(payload).not.toHaveProperty("guardrails");
     });
 
     it("routes the shared lifecycle and rate-limit-type controls into their own payload keys", async () => {
@@ -2888,8 +2710,6 @@ describe("KeyEditView", () => {
 
       await userEvent.click(screen.getByRole("switch", { name: /throttle on budget exceeded/i }));
       await userEvent.click(screen.getByRole("switch", { name: /enable prompt caching/i }));
-      await userEvent.click(screen.getByRole("switch", { name: /disable global guardrails/i }));
-
       await userEvent.click(screen.getByRole("button", { name: /save changes/i }));
 
       await waitFor(() => {
@@ -2898,8 +2718,8 @@ describe("KeyEditView", () => {
       expect(onSubmitMock.mock.calls[0][0]).toMatchObject({
         throttle_on_budget_exceeded: true,
         enable_prompt_caching: true,
-        disable_global_guardrails: true,
       });
+      expect(onSubmitMock.mock.calls[0][0]).not.toHaveProperty("disable_global_guardrails");
     });
 
     it("carries a tag typed into the tags control into the payload", async () => {
@@ -2949,51 +2769,6 @@ describe("KeyEditView", () => {
       await userEvent.keyboard("{Escape}");
     };
 
-    it("carries a picked guardrail into the payload", async () => {
-      const onSubmitMock = vi.fn().mockResolvedValue(undefined);
-      renderForPayload(onSubmitMock);
-      await screen.findByRole("button", { name: /save changes/i });
-
-      await pickFromCombobox("Select guardrails", "guardrail-1");
-      await userEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-      await waitFor(() => {
-        expect(onSubmitMock).toHaveBeenCalled();
-      });
-      expect(onSubmitMock.mock.calls[0][0].guardrails).toEqual(["guardrail-1"]);
-    });
-
-    it("carries a picked policy into the payload", async () => {
-      vi.mocked(getPoliciesList).mockResolvedValueOnce({
-        policies: [{ policy_name: "policy-1", version_number: 1, version_status: "production" }],
-      });
-      const onSubmitMock = vi.fn().mockResolvedValue(undefined);
-      renderForPayload(onSubmitMock);
-      await screen.findByRole("button", { name: /save changes/i });
-
-      await pickFromCombobox(/Select policies/, /policy-1/);
-      await userEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-      await waitFor(() => {
-        expect(onSubmitMock).toHaveBeenCalled();
-      });
-      expect(onSubmitMock.mock.calls[0][0].policies).toEqual(["policy-1"]);
-    });
-
-    it("carries a typed prompt into the payload", async () => {
-      const onSubmitMock = vi.fn().mockResolvedValue(undefined);
-      renderForPayload(onSubmitMock);
-      await screen.findByRole("button", { name: /save changes/i });
-
-      await userEvent.type(screen.getByLabelText("Prompts"), "prompt-1{Enter}");
-      await userEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-      await waitFor(() => {
-        expect(onSubmitMock).toHaveBeenCalled();
-      });
-      expect(onSubmitMock.mock.calls[0][0].prompts).toEqual(["prompt-1"]);
-    });
-
     it("carries the RPM rate limit type into its own payload key", async () => {
       const onSubmitMock = vi.fn().mockResolvedValue(undefined);
       renderForPayload(onSubmitMock);
@@ -3026,23 +2801,6 @@ describe("KeyEditView", () => {
         expect(onSubmitMock).toHaveBeenCalled();
       });
       expect(onSubmitMock.mock.calls[0][0].vector_stores).toEqual(["vs-1"]);
-    });
-
-    it("carries a picked pass through route into the payload", async () => {
-      vi.mocked(getPassThroughEndpointsCall).mockResolvedValueOnce({
-        endpoints: [{ path: "/bria", methods: ["POST"] }],
-      });
-      const onSubmitMock = vi.fn().mockResolvedValue(undefined);
-      renderForPayload(onSubmitMock);
-      await screen.findByRole("button", { name: /save changes/i });
-
-      await pickFromCombobox(/allowed pass-through routes/, /\/bria/);
-      await userEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-      await waitFor(() => {
-        expect(onSubmitMock).toHaveBeenCalled();
-      });
-      expect(onSubmitMock.mock.calls[0][0].allowed_passthrough_routes).toEqual(["/bria"]);
     });
 
     it("carries a picked team into the payload", async () => {
@@ -3220,22 +2978,6 @@ describe("KeyEditView", () => {
         expect(onSubmitMock).toHaveBeenCalled();
       });
       expect(onSubmitMock.mock.calls[0][0].skills).toEqual(["stored-skill"]);
-    });
-
-    it("carries an added logging integration into the payload", async () => {
-      const onSubmitMock = vi.fn().mockResolvedValue(undefined);
-      renderForPayload(onSubmitMock);
-      await screen.findByRole("button", { name: /save changes/i });
-
-      await userEvent.click(screen.getByRole("button", { name: /add integration/i }));
-      await userEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-      await waitFor(() => {
-        expect(onSubmitMock).toHaveBeenCalled();
-      });
-      expect(onSubmitMock.mock.calls[0][0].logging_settings).toEqual([
-        { callback_name: "", callback_type: "success", callback_vars: {} },
-      ]);
     });
 
     it("resends stored budget fallbacks on an untouched save", async () => {
@@ -3431,34 +3173,6 @@ describe("KeyEditView", () => {
         expect(onSubmitMock.mock.calls[0][0]).toStrictEqual({ token: "test-token-123", rpm_limit: "25" });
       },
     );
-  });
-
-  describe("disable_global_guardrails toggle gating", () => {
-    const renderAs = (userRole: string) =>
-      renderWithProviders(
-        <KeyEditView
-          keyData={MOCK_KEY_DATA}
-          onCancel={() => {}}
-          onSubmit={async () => {}}
-          accessToken="test-token"
-          userID="test-user"
-          userRole={userRole}
-          premiumUser={true}
-        />,
-      );
-
-    it("hides the switch from a non-admin", async () => {
-      renderAs("Internal User");
-      await screen.findByRole("button", { name: /save changes/i });
-
-      expect(screen.queryByRole("switch", { name: /disable global guardrails/i })).not.toBeInTheDocument();
-    });
-
-    it("shows the switch to a proxy admin", async () => {
-      renderAs("Admin");
-
-      expect(await screen.findByRole("switch", { name: /disable global guardrails/i })).toBeInTheDocument();
-    });
   });
 
   describe("team admin editing a member's key", () => {

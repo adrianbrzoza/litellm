@@ -87,12 +87,16 @@ describe("visibleMenuGroups", () => {
     expect(flattenNavItems(visible).map(({ route }) => route)).toEqual(["api-keys"]);
   });
 
-  it("shows Projects to admins and hides it from internal users who administer no team", () => {
+  it("omits paid-only Projects, Organizations and Telemetry routes for every role", () => {
     const visibleToAdmin = visibleMenuGroups(menuGroups, { ...context, userRole: "Admin" });
     const visibleToMember = visibleMenuGroups(menuGroups, context);
 
-    expect(flattenNavItems(visibleToAdmin).some(({ route }) => route === "projects")).toBe(true);
-    expect(flattenNavItems(visibleToMember).some(({ route }) => route === "projects")).toBe(false);
+    for (const palette of [visibleToAdmin, visibleToMember]) {
+      const routes = flattenNavItems(palette).map(({ route }) => route);
+      for (const paidRoute of ["projects", "organizations", "telemetry"]) {
+        expect(routes).not.toContain(paidRoute);
+      }
+    }
   });
 
   it("keeps admin pages visible despite the internal-user page allowlist", () => {
@@ -103,7 +107,7 @@ describe("visibleMenuGroups", () => {
     });
 
     expect(flattenNavItems(visible).some(({ route }) => route === "users")).toBe(true);
-    expect(flattenNavItems(visible).some(({ route }) => route === "organizations")).toBe(true);
+    expect(flattenNavItems(visible).some(({ route }) => route === "access-groups")).toBe(true);
   });
 });
 

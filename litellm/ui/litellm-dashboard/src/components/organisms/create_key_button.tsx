@@ -11,7 +11,6 @@ import { useTags } from "@/app/(dashboard)/hooks/tags/useTags";
 import { useUISettings } from "@/app/(dashboard)/hooks/uiSettings/useUISettings";
 import useAuthorized from "@/app/(dashboard)/hooks/useAuthorized";
 import { useRefreshCurrentUser } from "@/app/(dashboard)/hooks/currentUser/useCurrentUser";
-import useCan from "@/app/(dashboard)/hooks/useCan";
 import { parseTeamAdminEditableFields } from "@/components/team/teamAdminEditAccess";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ParseKeys } from "i18next";
@@ -51,8 +50,6 @@ import {
   useMountRegistry,
   type MountedFormValues,
 } from "../common_components/MountedFormField";
-import PassThroughRoutesSelector from "../common_components/PassThroughRoutesSelector";
-import PremiumLoggingSettings from "../common_components/PremiumLoggingSettings";
 import RateLimitTypeFormItem from "../common_components/RateLimitTypeFormItem";
 import RouterSettingsAccordion, {
   RouterSettingsAccordionRef,
@@ -72,7 +69,7 @@ import {
 import { BudgetFallbacksEditor } from "../key_team_helpers/BudgetFallbacksEditor";
 import { END_USER_BUDGET_HINT, EndUserBudgetSelect } from "../key_team_helpers/EndUserBudgetSelect";
 import { BudgetWindowEntry, BudgetWindowsEditor } from "../key_team_helpers/BudgetWindowsEditor";
-import { ModelMaxBudget, ModelMaxBudgetEditor } from "../key_team_helpers/ModelMaxBudgetEditor";
+import type { ModelMaxBudget } from "../key_team_helpers/ModelMaxBudgetEditor";
 import {
   ModelRateLimitEditor,
   ModelRateLimitEntry,
@@ -90,9 +87,7 @@ import MCPToolPermissions from "../mcp_server_management/MCPToolPermissions";
 import { toast } from "@/lib/toast";
 import {
   getAgentsList,
-  getPoliciesList,
   getPossibleUserRoles,
-  getPromptsList,
   keyCreateCall,
   keyCreateServiceAccountCall,
   modelAvailableCall,
@@ -117,7 +112,6 @@ import { keyCreateDefaults } from "./key-create-form/mapper";
 import { createKeySchema } from "./key-create-form/schema";
 import { simplifyKeyGenerateError } from "./utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useGuardrailList } from "@/app/(dashboard)/hooks/guardrails/useGuardrailList";
 
 const GENERATE_KEY_EXCLUDED_FIELDS = [
   "key_alias",
@@ -298,7 +292,7 @@ export const fetchUserModels = async (
  * ─────────────────────────────────────────────────────────────────────────
  */
 const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOpenCreate, prefillData }) => {
-  const { accessToken, userId: userID, userRole, premiumUser } = useAuthorized();
+  const { accessToken, userId: userID, userRole } = useAuthorized();
   const term = useTerminology();
   const { t } = useTranslation();
   const keyTypeOptions = KEY_TYPE_OPTIONS.map((option) => ({
@@ -306,10 +300,7 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
     label: term(t(option.label)),
     hint: term(t(option.hint)),
   }));
-  const canEditGuardrails = premiumUser || (userRole != null && rolesWithWriteAccess.includes(userRole));
   const controlPlane = useControlPlane();
-  const canViewPolicies = useCan("viewPolicies") && !controlPlane;
-  const canViewPrompts = useCan("viewPrompts") && !controlPlane;
   const { data: organizations, isLoading: isOrganizationsLoading } = useOrganizations();
   const { data: projects, isLoading: isProjectsLoading } = useProjects();
   const { data: uiSettingsData } = useUISettings();
@@ -348,10 +339,7 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
   const [modelsToPick, setModelsToPick] = useState<string[]>([]);
   const [hasPrefilled, setHasPrefilled] = useState(false);
   const [pendingPrefillModels, setPendingPrefillModels] = useState<string[] | null>(null);
-  const guardrailsList = useGuardrailList(accessToken).names;
-  const [policiesList, setPoliciesList] = useState<string[]>([]);
-  const [promptsList, setPromptsList] = useState<string[]>([]);
-  const [loggingSettings, setLoggingSettings] = useState<any[]>([]);
+  const loggingSettings: KeyCreateInput["loggingSettings"] = [];
   const [lensPolicy, setLensPolicy] = useState<LensPolicy>(null);
   const [selectedCreateKeyTeam, setSelectedCreateKeyTeam] = useState<Team | null>(initialTeam);
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<string | null>(null);
@@ -361,7 +349,7 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
   const [userOptions, setUserOptions] = useState<SearchSelectOption[]>([]);
   const [userSearchLoading, setUserSearchLoading] = useState<boolean>(false);
   const latestUserSearchRef = useRef(0);
-  const [disabledCallbacks, setDisabledCallbacks] = useState<string[]>([]);
+  const disabledCallbacks: KeyCreateInput["disabledCallbacks"] = [];
   const [keyType, setKeyType] = useState<string>("llm_api");
   const [modelAliases, setModelAliases] = useState<{ [key: string]: string }>({});
   const [autoRotationEnabled, setAutoRotationEnabled] = useState<boolean>(false);
@@ -369,7 +357,7 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
   const [routerSettings, setRouterSettings] = useState<RouterSettingsAccordionValue | null>(null);
   const routerSettingsRef = useRef<RouterSettingsAccordionRef>(null);
   const [budgetLimits, setBudgetLimits] = useState<BudgetWindowEntry[]>([]);
-  const [modelMaxBudget, setModelMaxBudget] = useState<ModelMaxBudget>({});
+  const modelMaxBudget: ModelMaxBudget = {};
   const [tagRateLimits, setTagRateLimits] = useState<TagRateLimitEntry[]>([]);
   const [modelRateLimits, setModelRateLimits] = useState<ModelRateLimitEntry[]>([]);
   const [budgetFallbacks, setBudgetFallbacks] = useState<Record<string, string[]>>({});
@@ -409,8 +397,6 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
     setSelectedCreateKeyTeam(null);
     form.reset(formDefaults);
     setLensPolicy(null);
-    setLoggingSettings([]);
-    setDisabledCallbacks([]);
     setKeyType("llm_api");
     setModelAliases({});
     setAutoRotationEnabled(false);
@@ -440,30 +426,6 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
         .catch(() => setAgentsList([]));
     }
   }, [accessToken, controlPlane]);
-
-  useEffect(() => {
-    const fetchPolicies = async () => {
-      try {
-        const response = await getPoliciesList(accessToken);
-        const policyNames = response.policies.map((p: { policy_name: string }) => p.policy_name);
-        setPoliciesList(policyNames);
-      } catch (error) {
-        console.error("Failed to fetch policies:", error);
-      }
-    };
-
-    const fetchPrompts = async () => {
-      try {
-        const response = await getPromptsList(accessToken);
-        setPromptsList(Array.from(new Set(response.prompts.map((prompt) => prompt.prompt_id))));
-      } catch (error) {
-        console.error("Failed to fetch prompts:", error);
-      }
-    };
-
-    if (canViewPolicies) fetchPolicies();
-    if (canViewPrompts) fetchPrompts();
-  }, [accessToken, canViewPolicies, canViewPrompts]);
 
   // Fetch possible user roles when component mounts
   useEffect(() => {
@@ -1282,22 +1244,6 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
                           <Field className="mt-4">
                             <FieldLabel>
                               <span>
-                                {t("createKey.perModelBudgets.label")}{" "}
-                                <SimpleTooltip content={t("createKey.perModelBudgets.tooltip")}>
-                                  <Info className="ml-1 inline size-3.5 align-text-bottom" />
-                                </SimpleTooltip>
-                              </span>
-                            </FieldLabel>
-                            <ModelMaxBudgetEditor
-                              value={modelMaxBudget}
-                              onChange={setModelMaxBudget}
-                              availableModels={modelsToPick}
-                              premiumUser={premiumUser === true}
-                            />
-                          </Field>
-                          <Field className="mt-4">
-                            <FieldLabel>
-                              <span>
                                 {t("createKey.budgetFallbacks.label")}{" "}
                                 <SimpleTooltip content={t("createKey.budgetFallbacks.tooltip")}>
                                   <Info className="ml-1 inline size-3.5 align-text-bottom" />
@@ -1525,147 +1471,6 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
                       <MountedFormField
                         label={
                           <span>
-                            {t("createKey.guardrails.label")}{" "}
-                            <SimpleTooltip content={t("createKey.guardrails.tooltip")}>
-                              <a
-                                href="https://docs.litellm.ai/docs/proxy/guardrails/quick_start"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => e.stopPropagation()} // Prevent accordion from collapsing when clicking link
-                              >
-                                <Info className="ml-1 inline size-3.5 align-text-bottom" />
-                              </a>
-                            </SimpleTooltip>
-                          </span>
-                        }
-                        name="guardrails"
-                        className="mt-4"
-                        help={canEditGuardrails ? t("createKey.guardrails.help") : t("createKey.guardrails.premium")}
-                      >
-                        {(control) => (
-                          <TagsInput
-                            id={control.id}
-                            value={(control.value as string[] | undefined) ?? []}
-                            onValueChange={control.onChange}
-                            disabled={!canEditGuardrails}
-                            placeholder={
-                              !canEditGuardrails
-                                ? t("createKey.guardrails.premium")
-                                : t("createKey.guardrails.placeholder")
-                            }
-                            options={guardrailsList.map((name) => ({ value: name, label: name }))}
-                          />
-                        )}
-                      </MountedFormField>
-                      {userRole != null && isProxyAdminRole(userRole) && (
-                        <MountedFormField
-                          label={
-                            <span>
-                              {t("createKey.disableGlobalGuardrails.label")}{" "}
-                              <SimpleTooltip content={t("createKey.disableGlobalGuardrails.tooltip")}>
-                                <a
-                                  href="https://docs.litellm.ai/docs/proxy/guardrails/quick_start"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()} // Prevent accordion from collapsing when clicking link
-                                >
-                                  <Info className="ml-1 inline size-3.5 align-text-bottom" />
-                                </a>
-                              </SimpleTooltip>
-                            </span>
-                          }
-                          name="disable_global_guardrails"
-                          className="mt-4"
-                          help={
-                            canEditGuardrails
-                              ? t("createKey.disableGlobalGuardrails.help")
-                              : t("createKey.disableGlobalGuardrails.premium")
-                          }
-                        >
-                          {(control) => (
-                            <Switch
-                              id={control.id}
-                              checked={control.value === true}
-                              onCheckedChange={control.onChange}
-                              disabled={!canEditGuardrails}
-                              aria-describedby={control["aria-describedby"]}
-                            />
-                          )}
-                        </MountedFormField>
-                      )}
-                      {canViewPolicies && (
-                        <MountedFormField
-                          label={
-                            <span>
-                              {t("createKey.policies.label")}{" "}
-                              <SimpleTooltip content={t("createKey.policies.tooltip")}>
-                                <a
-                                  href="https://docs.litellm.ai/docs/proxy/guardrails/guardrail_policies"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()} // Prevent accordion from collapsing when clicking link
-                                >
-                                  <Info className="ml-1 inline size-3.5 align-text-bottom" />
-                                </a>
-                              </SimpleTooltip>
-                            </span>
-                          }
-                          name="policies"
-                          className="mt-4"
-                          help={premiumUser ? t("createKey.policies.help") : t("createKey.policies.premium")}
-                        >
-                          {(control) => (
-                            <TagsInput
-                              id={control.id}
-                              value={(control.value as string[] | undefined) ?? []}
-                              onValueChange={control.onChange}
-                              disabled={!premiumUser}
-                              placeholder={
-                                !premiumUser ? t("createKey.policies.premium") : t("createKey.policies.placeholder")
-                              }
-                              options={policiesList.map((name) => ({ value: name, label: name }))}
-                            />
-                          )}
-                        </MountedFormField>
-                      )}
-                      {canViewPrompts && (
-                        <MountedFormField
-                          label={
-                            <span>
-                              {t("createKey.prompts.label")}{" "}
-                              <SimpleTooltip content={t("createKey.prompts.tooltip")}>
-                                <a
-                                  href="https://docs.litellm.ai/docs/proxy/prompt_management"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()} // Prevent accordion from collapsing when clicking link
-                                >
-                                  <Info className="ml-1 inline size-3.5 align-text-bottom" />
-                                </a>
-                              </SimpleTooltip>
-                            </span>
-                          }
-                          name="prompts"
-                          className="mt-4"
-                          help={premiumUser ? t("createKey.prompts.help") : t("createKey.prompts.premium")}
-                        >
-                          {(control) => (
-                            <TagsInput
-                              id={control.id}
-                              value={(control.value as string[] | undefined) ?? []}
-                              onValueChange={control.onChange}
-                              disabled={!premiumUser}
-                              placeholder={
-                                !premiumUser ? t("createKey.prompts.premium") : t("createKey.prompts.placeholder")
-                              }
-                              options={promptsList.map((name) => ({ value: name, label: name }))}
-                            />
-                          )}
-                        </MountedFormField>
-                      )}
-                      <MountedFormField
-                        label={
-                          <span>
                             {t("createKey.accessGroups.label")}{" "}
                             <SimpleTooltip content={t("createKey.accessGroups.tooltip")}>
                               <Info className="ml-1 inline size-3.5 align-text-bottom" />
@@ -1681,43 +1486,6 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
                             value={control.value as string[] | undefined}
                             onChange={control.onChange}
                             placeholder={t("createKey.accessGroups.placeholder")}
-                          />
-                        )}
-                      </MountedFormField>
-                      <MountedFormField
-                        label={
-                          <span>
-                            {t("createKey.passThroughRoutes.label")}{" "}
-                            <SimpleTooltip content={t("createKey.passThroughRoutes.tooltip")}>
-                              <a
-                                href="https://docs.litellm.ai/docs/proxy/pass_through"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => e.stopPropagation()} // Prevent accordion from collapsing when clicking link
-                              >
-                                <Info className="ml-1 inline size-3.5 align-text-bottom" />
-                              </a>
-                            </SimpleTooltip>
-                          </span>
-                        }
-                        name="allowed_passthrough_routes"
-                        className="mt-4"
-                        help={
-                          premiumUser ? t("createKey.passThroughRoutes.help") : t("createKey.passThroughRoutes.premium")
-                        }
-                      >
-                        {(control) => (
-                          <PassThroughRoutesSelector
-                            value={control.value as string[] | undefined}
-                            onChange={control.onChange}
-                            accessToken={accessToken}
-                            placeholder={
-                              !premiumUser
-                                ? t("createKey.passThroughRoutes.premium")
-                                : t("createKey.passThroughRoutes.placeholder")
-                            }
-                            disabled={!premiumUser}
-                            teamId={selectedCreateKeyTeam ? selectedCreateKeyTeam.team_id : null}
                           />
                         )}
                       </MountedFormField>
@@ -1910,62 +1678,6 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
                         </CollapsibleContent>
                       </Collapsible>
 
-                      {premiumUser ? (
-                        <Collapsible className="mt-4 mb-4 overflow-hidden rounded-lg border">
-                          <CollapsibleTrigger className={SECTION_HEADER_CLASS}>
-                            <b>{t("createKey.sections.logging")}</b>
-                            <ChevronDown className={SECTION_CHEVRON_CLASS} />
-                          </CollapsibleTrigger>
-                          <CollapsibleContent className="px-4 pb-3">
-                            <div className="mt-4">
-                              <PremiumLoggingSettings
-                                value={loggingSettings}
-                                onChange={setLoggingSettings}
-                                premiumUser={true}
-                                disabledCallbacks={disabledCallbacks}
-                                onDisabledCallbacksChange={setDisabledCallbacks}
-                              />
-                            </div>
-                          </CollapsibleContent>
-                        </Collapsible>
-                      ) : (
-                        <SimpleTooltip
-                          className="w-full"
-                          content={
-                            <span>
-                              {t("createKey.logging.enterpriseTooltip")}
-                              <a href="https://www.litellm.ai/enterprise" target="_blank">
-                                https://www.litellm.ai/enterprise
-                              </a>
-                            </span>
-                          }
-                          side="top"
-                        >
-                          <div style={{ position: "relative" }}>
-                            <div style={{ opacity: 0.5 }}>
-                              <Collapsible className="mt-4 mb-4 overflow-hidden rounded-lg border">
-                                <CollapsibleTrigger className={SECTION_HEADER_CLASS}>
-                                  <b>{t("createKey.sections.logging")}</b>
-                                  <ChevronDown className={SECTION_CHEVRON_CLASS} />
-                                </CollapsibleTrigger>
-                                <CollapsibleContent className="px-4 pb-3">
-                                  <div className="mt-4">
-                                    <PremiumLoggingSettings
-                                      value={loggingSettings}
-                                      onChange={setLoggingSettings}
-                                      premiumUser={false}
-                                      disabledCallbacks={disabledCallbacks}
-                                      onDisabledCallbacksChange={setDisabledCallbacks}
-                                    />
-                                  </div>
-                                </CollapsibleContent>
-                              </Collapsible>
-                            </div>
-                            <div style={{ position: "absolute", inset: 0, cursor: "not-allowed" }} />
-                          </div>
-                        </SimpleTooltip>
-                      )}
-
                       <Collapsible
                         key={`router-settings-accordion-${routerSettingsKey}`}
                         className="mt-4 mb-4 overflow-hidden rounded-lg border"
@@ -2123,7 +1835,6 @@ const CreateKey: React.FC<CreateKeyProps> = ({ team, teams, data, addKey, autoOp
               possibleUIRoles={possibleUIRoles}
               onUserCreated={handleUserCreated}
               isEmbedded={true}
-              premiumUser={premiumUser === true}
             />
           </DialogContent>
         </Dialog>

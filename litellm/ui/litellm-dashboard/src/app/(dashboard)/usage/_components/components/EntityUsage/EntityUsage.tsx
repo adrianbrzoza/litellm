@@ -130,7 +130,6 @@ interface EntityUsageProps {
   userID: string | null;
   userRole: string | null;
   entityList: EntityList[] | null;
-  premiumUser: boolean;
   dateValue: DateRangePickerValue;
   isOrgAdmin?: boolean;
   selectedEntities: readonly string[];

@@ -218,53 +218,6 @@ describe("UserInfoView add-to-team form", () => {
     vi.unstubAllGlobals();
   });
 
-  describe("the roles card", () => {
-    beforeEach(() => {
-      testQueryClient.clear();
-      session.userRole = "Admin";
-      session.isViewOnly = false;
-      session.controlPlane = null;
-      mockGetUiSettings.mockResolvedValue({ values: {}, enable_roles: true });
-      vi.stubGlobal("fetch", async (request: Request) =>
-        Response.json(
-          new URL(request.url).pathname.endsWith("/users/user-123/roles")
-            ? { roles: [{ role_id: "mcp-viewer", name: "MCP Viewer", known: true }] }
-            : { roles: [], permissions: [] },
-        ),
-      );
-    });
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
-      session.userRole = "Admin";
-      session.isViewOnly = false;
-      session.controlPlane = null;
-      mockGetUiSettings.mockReset();
-    });
-
-    it("is shown to a proxy admin once roles are on", async () => {
-      render(<UserInfoView {...defaultProps} />);
-      expect(await screen.findByRole("button", { name: "Remove MCP Viewer" })).toBeInTheDocument();
-    });
-
-    it.each([
-      { who: "roles are off", settings: { values: {} }, userRole: "Admin", viewOnly: false, controlPlane: null },
-      { who: "a view-only admin", settings: null, userRole: "Admin", viewOnly: true, controlPlane: null },
-      { who: "an org admin", settings: null, userRole: "org_admin", viewOnly: false, controlPlane: null },
-      { who: "a control plane", settings: null, userRole: "Admin", viewOnly: false, controlPlane: { selected: null } },
-    ])("is not shown when $who", async ({ settings, userRole, viewOnly, controlPlane }) => {
-      if (settings) mockGetUiSettings.mockResolvedValue(settings);
-      session.userRole = userRole;
-      session.isViewOnly = viewOnly;
-      session.controlPlane = controlPlane;
-      render(<UserInfoView {...defaultProps} />);
-      await screen.findByText("Alpha Team");
-      await act(async () => {});
-
-      expect(screen.queryByRole("button", { name: "Remove MCP Viewer" })).not.toBeInTheDocument();
-    });
-  });
-
   const setup = () => userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
 
   const openAddTeam = async (user: ReturnType<typeof userEvent.setup>, anchorTeam = "Alpha Team") => {
@@ -286,7 +239,7 @@ describe("UserInfoView add-to-team form", () => {
   // handleUserUpdate refreshes the local copy field by field rather than refetching,
   // so a field it forgets reads back stale the next time the form is opened and the
   // operator sees the save they just made apparently undone.
-  describe("per-model budgets survive a save", () => {
+  describe("settings survive a save", () => {
     // Edit Settings lives on the details tab and is gated on write access.
     const budgetProps = {
       ...defaultProps,
@@ -296,7 +249,7 @@ describe("UserInfoView add-to-team form", () => {
 
     const openEditor = async (user: ReturnType<typeof userEvent.setup>) => {
       await user.click(await screen.findByRole("button", { name: /edit settings/i }));
-      return screen.findByPlaceholderText("Max Budget");
+      await screen.findByRole("button", { name: /save changes/i });
     };
 
     beforeEach(() => {
@@ -305,23 +258,6 @@ describe("UserInfoView add-to-team form", () => {
         model_max_budget: { "gpt-4": { budget_limit: 5, time_period: "30d" } },
       });
       mockUserUpdateUserCall.mockResolvedValue({});
-    });
-
-    it("shows the saved cap, not the pre-save one, when the form is reopened", async () => {
-      const user = setup();
-      render(<UserInfoView {...budgetProps} />);
-
-      fireEvent.change(await openEditor(user), { target: { value: "42" } });
-      await user.click(screen.getByRole("button", { name: /save changes/i }));
-
-      await waitFor(() => {
-        expect(mockUserUpdateUserCall).toHaveBeenCalled();
-      });
-      expect(mockUserUpdateUserCall.mock.calls[0][1].model_max_budget).toEqual({
-        "gpt-4": { budget_limit: 42, time_period: "30d" },
-      });
-
-      expect(await openEditor(user)).toHaveValue(42);
     });
 
     it("should keep Unlimited selected after saving and reopening the user", async () => {

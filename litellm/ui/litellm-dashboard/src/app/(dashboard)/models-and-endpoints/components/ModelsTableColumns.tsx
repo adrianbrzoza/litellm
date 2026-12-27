@@ -215,23 +215,20 @@ function CredentialsCell({ credentialName, label }: { credentialName: string | u
   );
 }
 
-function createdByText(model: ModelData, premiumUser: boolean, t: TFunction): { primary: string; secondary: string } {
+function createdByText(model: ModelData, t: TFunction): { primary: string; secondary: string } {
   if (!model.model_info?.db_model) {
     return { primary: t("modelsAndEndpoints.modelsTableColumns.createdBy.definedInConfig"), secondary: "-" };
   }
   const { created_by: createdBy, created_at: createdAt } = model.model_info;
-  if (!premiumUser && !createdBy && !createdAt) {
-    return { primary: t("modelsAndEndpoints.modelsTableColumns.createdBy.enterpriseFeature"), secondary: "-" };
-  }
   return {
     primary: createdBy || t("modelsAndEndpoints.modelsTableColumns.createdBy.unknown"),
     secondary: formatShortDate(createdAt) ?? t("modelsAndEndpoints.modelsTableColumns.createdBy.unknownDate"),
   };
 }
 
-function CreatedByCell({ model, premiumUser }: { model: ModelData; premiumUser: boolean }) {
+function CreatedByCell({ model }: { model: ModelData }) {
   const { t } = useTranslation();
-  const { primary, secondary } = createdByText(model, premiumUser, t);
+  const { primary, secondary } = createdByText(model, t);
 
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
@@ -434,7 +431,6 @@ export interface ModelsTableColumnDeps {
   userRole: string;
   userID: string;
   isViewOnly: boolean;
-  premiumUser: boolean;
   onModelIdClick: (modelId: string) => void;
   onTeamIdClick: (teamId: string) => void;
   onDeleteClick?: (modelId: string) => void;
@@ -448,7 +444,6 @@ export const getModelsTableColumns = (
     userRole,
     userID,
     isViewOnly,
-    premiumUser,
     onModelIdClick,
     onTeamIdClick,
     onDeleteClick,
@@ -523,7 +518,7 @@ export const getModelsTableColumns = (
     enableSorting: true,
     size: 180,
     minSize: 110,
-    cell: ({ row }) => <CreatedByCell model={row.original} premiumUser={premiumUser} />,
+    cell: ({ row }) => <CreatedByCell model={row.original} />,
   },
   {
     id: UPDATED_AT_COLUMN_ID,

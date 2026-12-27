@@ -158,7 +158,6 @@ const SECTIONS = {
   mcp: /MCP Settings/i,
   agent: /Agent Settings/i,
   skill: /Skill Settings/i,
-  logging: /Logging Settings/i,
   router: /Router Settings/i,
   aliases: /Model Aliases/i,
   lifecycle: /Key Lifecycle/i,
@@ -189,11 +188,7 @@ const OPTIONAL_OPEN_PAYLOAD = {
   tpd_limit: undefined,
   throttle_on_budget_exceeded: undefined,
   enable_prompt_caching: undefined,
-  guardrails: undefined,
-  policies: undefined,
-  prompts: undefined,
   access_group_ids: undefined,
-  allowed_passthrough_routes: undefined,
   allowed_vector_store_ids: undefined,
   tags: undefined,
 };
@@ -218,7 +213,6 @@ const SECTION_PAYLOAD_ADDITIONS: Record<keyof typeof SECTIONS, Record<string, un
   mcp: { allowed_mcp_servers_and_groups: { servers: [], accessGroups: [] } },
   agent: { allowed_agents_and_groups: undefined },
   skill: {},
-  logging: {},
   router: { router_settings: ROUTER_SETTINGS_DEFAULT },
   aliases: {},
   lifecycle: {},
@@ -683,34 +677,6 @@ describe("CreateKey", () => {
       expect((await createdPayload()).access_group_ids).toStrictEqual(["ag-1"]);
     });
 
-    it("uses the per-model editor as the only budget input and submits both rows", async () => {
-      state.authorized.premiumUser = true;
-      vi.mocked(modelAvailableCall).mockResolvedValue({ data: [{ id: "model-a" }, { id: "model-b" }] });
-      await openModal();
-      await nameTheKey();
-      await openSection(/Optional Settings/i);
-      await openSection(SECTIONS.advanced);
-      expect(await screen.findByLabelText("Soft Budget")).toBeInTheDocument();
-      expect(screen.queryByRole("textbox", { name: /^Model Max Budget/i })).not.toBeInTheDocument();
-
-      for (const [index, [model, limit]] of [
-        ["model-a", "0.2"],
-        ["model-b", "0.8"],
-      ].entries()) {
-        await userEvent.click(screen.getByRole("button", { name: /Add Model Budget/i }));
-        await userEvent.click(screen.getAllByPlaceholderText("Select model")[index]);
-        await userEvent.click(await screen.findByRole("option", { name: model }));
-        fireEvent.change(screen.getAllByPlaceholderText("Max Budget")[index], { target: { value: limit } });
-        await userEvent.click(screen.getByText("Monthly", { selector: "[data-slot=select-value]" }));
-        await userEvent.click(await screen.findByRole("option", { name: /Calendar month/i }));
-      }
-      await submit();
-      expect((await createdPayload()).model_max_budget).toStrictEqual({
-        "model-a": { budget_limit: 0.2, time_period: "1mo" },
-        "model-b": { budget_limit: 0.8, time_period: "1mo" },
-      });
-    });
-
     it("moves the schema-driven Advanced Settings fields onto the payload under their own keys", async () => {
       await openModal();
       await nameTheKey();
@@ -786,7 +752,7 @@ describe("CreateKey", () => {
       const payload = await createdPayload();
       expect(payload).not.toHaveProperty("policies");
       expect(payload).not.toHaveProperty("prompts");
-      expect(payload).toHaveProperty("guardrails");
+      expect(payload).not.toHaveProperty("guardrails");
     });
 
     it("keeps disable_global_guardrails out of the payload while the switch is off", async () => {
@@ -798,30 +764,12 @@ describe("CreateKey", () => {
       expect(await createdPayload()).not.toHaveProperty("disable_global_guardrails");
     });
 
-    it("sends disable_global_guardrails once the switch is on", async () => {
-      state.authorized = { ...state.authorized, premiumUser: true };
-      await openModal();
-      await nameTheKey();
-      await openSection(/Optional Settings/i);
-      await userEvent.click(await screen.findByRole("switch", { name: /Disable Global Guardrails/ }));
-      await submit();
-
-      expect((await createdPayload()).disable_global_guardrails).toBe(true);
-    });
-
     it("hides the disable_global_guardrails switch from a non-admin", async () => {
       state.authorized = { ...state.authorized, userRole: "Internal User" };
       await openModal();
       await openSection(/Optional Settings/i);
 
       expect(screen.queryByRole("switch", { name: /Disable Global Guardrails/i })).not.toBeInTheDocument();
-    });
-
-    it("shows the disable_global_guardrails switch to a proxy admin", async () => {
-      await openModal();
-      await openSection(/Optional Settings/i);
-
-      expect(await screen.findByRole("switch", { name: /Disable Global Guardrails/i })).toBeInTheDocument();
     });
 
     it("folds a metadata JSON string back through JSON.stringify", async () => {
@@ -1523,26 +1471,6 @@ describe("CreateKey", () => {
       await submit();
 
       expect((await createdPayload()).organization_id).toBeUndefined();
-    });
-  });
-
-  describe("policy and prompt fields", () => {
-    it("loads and offers both selectors for a role that can see them", async () => {
-      await openModal();
-      await openSection(/Optional Settings/i);
-
-      expect(await screen.findByLabelText("Policies")).toBeInTheDocument();
-      expect(await screen.findByLabelText("Prompts")).toBeInTheDocument();
-    });
-
-    it("omits both selectors for a role that cannot see them", async () => {
-      state.can = { viewPolicies: false, viewPrompts: false };
-      await openModal();
-      await openSection(/Optional Settings/i);
-
-      await screen.findByLabelText("Guardrails");
-      expect(screen.queryByLabelText("Policies")).not.toBeInTheDocument();
-      expect(screen.queryByLabelText("Prompts")).not.toBeInTheDocument();
     });
   });
 

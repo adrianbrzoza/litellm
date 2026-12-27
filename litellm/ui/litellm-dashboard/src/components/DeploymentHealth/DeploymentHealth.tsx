@@ -20,7 +20,7 @@ export type DeploymentHealthHandle = DialogPrimitive.Handle<unknown>;
 export const createDeploymentHealthHandle = (): DeploymentHealthHandle => DialogPrimitive.createHandle();
 
 export const activeWarnings = (warnings: readonly DeploymentWarning[]): DeploymentWarning[] =>
-  warnings.filter((warning) => !warning.ignore);
+  warnings.filter((warning) => !warning.ignore && !warning.id.startsWith("license_expiry:"));
 
 const pluralWarnings = (count: number): string => i18n.t("shell.deploymentHealth.activeWarnings", { count });
 

@@ -22,7 +22,7 @@ import TeamDropdown from "./common_components/team_dropdown";
 import { getModelDisplayName } from "./key_team_helpers/fetch_available_models_team_key";
 import { BudgetWindowEntry, BudgetWindowsEditor } from "./key_team_helpers/BudgetWindowsEditor";
 import { hasIncompleteBudgetLimits } from "./key_team_helpers/budgetLimitsPayload";
-import { ModelMaxBudget, ModelMaxBudgetField } from "./key_team_helpers/ModelMaxBudgetEditor";
+import type { ModelMaxBudget } from "./key_team_helpers/ModelMaxBudgetEditor";
 import { toast } from "@/lib/toast";
 import {
   getProxyBaseUrl,
@@ -55,7 +55,6 @@ interface CreateuserProps {
   possibleUIRoles: null | Record<string, Record<string, string>>;
   onUserCreated?: (userId: string) => void;
   isEmbedded?: boolean;
-  premiumUser?: boolean;
 }
 
 // Define an interface for the UI settings
@@ -137,7 +136,6 @@ export const CreateUserButton: React.FC<CreateuserProps> = ({
   possibleUIRoles,
   onUserCreated,
   isEmbedded = false,
-  premiumUser = false,
 }) => {
   const { t } = useTranslation();
   const controlPlane = useControlPlane();
@@ -150,7 +148,7 @@ export const CreateUserButton: React.FC<CreateuserProps> = ({
   const [apiuser, setApiuser] = useState<boolean>(false);
   const [userModels, setUserModels] = useState<string[]>([]);
   const [budgetLimits, setBudgetLimits] = useState<BudgetWindowEntry[]>([]);
-  const [modelMaxBudget, setModelMaxBudget] = useState<ModelMaxBudget>({});
+  const modelMaxBudget: ModelMaxBudget = {};
   const [isPersonalKeyOpen, setIsPersonalKeyOpen] = useState(false);
   const [isInvitationLinkModalVisible, setIsInvitationLinkModalVisible] = useState(false);
   const [invitationLinkData, setInvitationLinkData] = useState<InvitationLink | null>(null);
@@ -186,7 +184,6 @@ export const CreateUserButton: React.FC<CreateuserProps> = ({
     setIsModalVisible(false);
     setApiuser(false);
     setBudgetLimits([]);
-    setModelMaxBudget({});
     form.reset(defaultValues);
   };
 
@@ -238,7 +235,6 @@ export const CreateUserButton: React.FC<CreateuserProps> = ({
       if (onUserCreated && isEmbedded) {
         onUserCreated(user_id);
         setBudgetLimits([]);
-        setModelMaxBudget({});
         form.reset(defaultValues);
         return;
       }
@@ -247,7 +243,6 @@ export const CreateUserButton: React.FC<CreateuserProps> = ({
 
       toast.success(t("users.createUser.toasts.created"));
       setBudgetLimits([]);
-      setModelMaxBudget({});
       form.reset(defaultValues);
       localStorage.removeItem("userData" + userID);
     } catch (error: any) {
@@ -456,14 +451,6 @@ export const CreateUserButton: React.FC<CreateuserProps> = ({
                   </FieldLabel>
                   <BudgetWindowsEditor value={budgetLimits} onChange={setBudgetLimits} />
                 </Field>
-
-                <ModelMaxBudgetField
-                  premiumUser={premiumUser}
-                  value={modelMaxBudget}
-                  onChange={setModelMaxBudget}
-                  availableModels={userModels}
-                  hint={t("users.editView.fields.modelMaxBudgetHint")}
-                />
 
                 {metadataField}
                 {sendInviteEmailField}

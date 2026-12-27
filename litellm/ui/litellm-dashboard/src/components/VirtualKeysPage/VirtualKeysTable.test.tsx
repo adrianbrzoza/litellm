@@ -10,7 +10,7 @@ import { useKeyInfo } from "@/app/(dashboard)/hooks/keys/useKeyInfo";
 import { KeysResponse, useKeys } from "@/app/(dashboard)/hooks/keys/useKeys";
 import useTeams from "@/app/(dashboard)/hooks/useTeams";
 import { fetchTeamMembersByUserId } from "@/app/(dashboard)/hooks/teams/useTeams";
-import { regenerateKeyCall, teamInfoCall } from "../networking";
+import { teamInfoCall } from "../networking";
 
 // Resolve debounced values synchronously so an applied filter lands in the useKeys query within the test tick.
 vi.mock("@tanstack/react-pacer/debouncer", async () => {
@@ -557,29 +557,6 @@ it("renders KeyInfoView when the URL has ?key= for a key on the current page, wi
   });
   expect(Object.fromEntries(onUrlUpdate.mock.calls.at(-1)![0].searchParams)).toEqual({ filter_user: "user-42" });
   expect(screen.getByTestId("pagination-range")).toBeInTheDocument();
-});
-
-it("repoints ?key= to the rotated hash once the regenerate dialog is dismissed", async () => {
-  const user = userEvent.setup();
-  vi.mocked(regenerateKeyCall).mockResolvedValue({
-    key: "sk-rotated-plaintext",
-    token: null,
-    token_id: "rotated-hash-456",
-  });
-  const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
-  renderWithProviders(<VirtualKeysTable />, { searchParams: { key: mockKey.token }, onUrlUpdate });
-
-  await user.click(await screen.findByRole("button", { name: /regenerate key/i }));
-  await user.click(await screen.findByRole("button", { name: /^Regenerate$/ }));
-  expect(await screen.findAllByText("sk-rotated-plaintext")).not.toHaveLength(0);
-  expect(lastKeyParam(onUrlUpdate)).toBeUndefined();
-
-  await user.click(screen.getAllByRole("button", { name: "Close" })[0]);
-
-  await waitFor(() => {
-    expect(lastKeyParam(onUrlUpdate)).toBe("rotated-hash-456");
-  });
-  expect(lastHistoryMode(onUrlUpdate)).toBe("replace");
 });
 
 it("fetches the key by id when the URL has ?key= for a key not in the loaded page", async () => {

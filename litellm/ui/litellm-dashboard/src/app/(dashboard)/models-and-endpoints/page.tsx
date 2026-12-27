@@ -106,7 +106,7 @@ const renderPanel = (key: string) => {
 export default function ModelsAndEndpointsPage() {
   const { t } = useTranslation();
   const controlPlane = useControlPlane();
-  const { accessToken, userRole, userId: userID, premiumUser, isViewOnly } = useAuthorized();
+  const { accessToken, userRole, userId: userID, isViewOnly } = useAuthorized();
   const { data: teams } = useTeams();
   const { data: uiSettings } = useUISettings();
   const queryClient = useQueryClient();
@@ -198,7 +198,6 @@ export default function ModelsAndEndpointsPage() {
         userModels={allModelsOnProxy}
         editTeam={false}
         onUpdate={invalidateModels}
-        premiumUser={premiumUser}
       />
     );
   }

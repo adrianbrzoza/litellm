@@ -266,20 +266,20 @@ describe("AllModelsTable", () => {
       await user.keyboard("{Escape}");
     };
 
-    it("says the creator is an Enterprise feature on an unlicensed proxy", async () => {
-      render(<AllModelsTable {...baseProps} premiumUser={false} data={[withoutAuditFields]} />);
+    it("falls back to unknown when the creator audit fields are absent", async () => {
+      render(<AllModelsTable {...baseProps} data={[withoutAuditFields]} />);
       await showCreatedByColumn();
 
-      expect(screen.getByText("Enterprise feature")).toBeInTheDocument();
-      expect(screen.queryByText("Unknown")).not.toBeInTheDocument();
-      expect(screen.queryByText("Unknown date")).not.toBeInTheDocument();
+      expect(screen.getByText("Unknown")).toBeInTheDocument();
+      expect(screen.getByText("Unknown date")).toBeInTheDocument();
+      expect(screen.queryByText("Enterprise feature")).not.toBeInTheDocument();
     });
 
     it("shows the creator the proxy returned even when the session still says unlicensed", async () => {
       const withCreator = makeModel({
         model_info: { created_by: "admin@example.com", created_at: undefined } as ModelData["model_info"],
       });
-      render(<AllModelsTable {...baseProps} premiumUser={false} data={[withCreator]} />);
+      render(<AllModelsTable {...baseProps} data={[withCreator]} />);
       await showCreatedByColumn();
 
       expect(screen.getByText("admin@example.com")).toBeInTheDocument();

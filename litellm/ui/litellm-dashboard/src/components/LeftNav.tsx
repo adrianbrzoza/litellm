@@ -1,6 +1,5 @@
 import { SidebarBrand } from "@/components/shared/SidebarBrand";
 import { GatewayLensNavigation } from "@/components/lens/GatewayLensNavigation";
-import { canViewProjectsPage, projectReaderRoles } from "@/app/(dashboard)/hooks/projects/projectAccess";
 import { useTeams } from "@/app/(dashboard)/hooks/teams/useTeams";
 import useAuthorized from "@/app/(dashboard)/hooks/useAuthorized";
 import useIsOrgAdmin from "@/app/(dashboard)/hooks/useIsOrgAdmin";
@@ -47,7 +46,6 @@ import {
   ExternalLink,
   FileText,
   FlaskConical,
-  Folder,
   HeartPulse,
   House,
   KeyRound,
@@ -76,7 +74,6 @@ import {
 import Link from "next/link";
 import ViewSwitcher from "@/components/Navbar/ViewSwitcher";
 import { usePluginMode } from "@/contexts/PluginModeContext";
-import { AriaSidebarLink } from "@/components/liteadmin/LiteAdmin";
 import { usePathname } from "next/navigation";
 import { type MouseEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -93,7 +90,6 @@ import {
   isUserTeamAdminForAnyTeam,
   rolesAllowedToViewWriteScopedPages,
   rolesWithWriteAccess,
-  proxyAdminTierRoles,
 } from "../utils/roles";
 import { useGrantedApps } from "@/app/(dashboard)/apps/_components/useGrantedApps";
 import { useLensService } from "@/components/lens/useLensService";
@@ -103,7 +99,6 @@ import type { MenuVisibilityContext } from "@/components/menuVisibilityContext";
 
 export type { MenuVisibilityContext };
 import SidebarAccountMenu from "./SidebarAccountMenu/SidebarAccountMenu";
-import SidebarUsageCard from "./SidebarUsageCard";
 import { routeSegmentForPathname, uiHref } from "@/utils/uiHref";
 
 const ICON = { strokeWidth: 1.75 } as const;
@@ -148,15 +143,6 @@ const adminPageVisibility = (item: MenuItem, context: MenuVisibilityContext, isA
   return true;
 };
 
-const projectPageIsVisible = (item: MenuItem, context: MenuVisibilityContext): boolean => {
-  if (item.key !== "projects") return true;
-  return canViewProjectsPage({
-    userRole: context.userRole,
-    isOrgAdmin: context.isOrgAdmin,
-    isTeamAdmin: context.isTeamAdmin,
-  });
-};
-
 const pageIsDisabledForInternalUsers = (
   item: MenuItem,
   pageKey: "agents" | "vector-stores",
@@ -194,7 +180,6 @@ const menuItemIsVisible = (item: MenuItem, context: MenuVisibilityContext, isAdm
   if (item.key === "llm-playground" && context.isViewOnly) return false;
   const adminVisibility = adminPageVisibility(item, context, isAdmin);
   if (adminVisibility !== null) return adminVisibility;
-  if (!projectPageIsVisible(item, context)) return false;
   if (pageIsDisabledForInternalUsers(item, "agents", isAdmin, context)) return false;
   if (pageIsDisabledForInternalUsers(item, "vector-stores", isAdmin, context)) return false;
   if (item.roles && !item.roles.includes(context.userRole)) return false;
@@ -414,24 +399,10 @@ const menuGroups: MenuGroup[] = [
     items: [
       { key: "teams", page: "teams", label: "shell.nav.items.teams", icon: <Users {...ICON} /> },
       {
-        key: "projects",
-        page: "projects",
-        label: "shell.nav.items.projects",
-        icon: <Folder {...ICON} />,
-        roles: [...projectReaderRoles],
-      },
-      {
         key: "users",
         page: "users",
         label: "shell.nav.items.internalUsers",
         icon: <User {...ICON} />,
-        roles: all_admin_roles,
-      },
-      {
-        key: "organizations",
-        page: "organizations",
-        label: "shell.nav.items.organizations",
-        icon: <Building2 {...ICON} />,
         roles: all_admin_roles,
       },
       {
@@ -551,13 +522,6 @@ const menuGroups: MenuGroup[] = [
             icon: <Palette {...ICON} />,
             roles: all_admin_roles,
           },
-          {
-            key: "telemetry",
-            page: "telemetry",
-            label: "shell.nav.items.telemetry",
-            icon: <Activity {...ICON} />,
-            roles: proxyAdminTierRoles,
-          },
         ],
       },
     ],
@@ -604,7 +568,6 @@ export { groupText, labelText, sectionText };
 // Breadcrumb ("Section" / "Page") for the top bar, derived from the same nav config.
 export const getBreadcrumb = (pathname: string): { section: string | null; title: string } => {
   const route = routeForPathname(pathname);
-  if (route === "aria") return { section: null, title: "Aria Agent" };
   const match = findMenuItem(route, [...menuGroups, ...customerPortalGroups]);
   return match
     ? { section: sectionText(match.groupLabel), title: labelText(match.item) }
@@ -641,14 +604,11 @@ const Sidebar_: React.FC<SidebarProps> = ({
 
   const pathname = usePathname();
   const currentRoute = controlPlane ? controlPlaneRoute(pathname) || HOME_ROUTE : routeForPathname(pathname);
-  const selectedKeys =
-    currentRoute === "aria"
-      ? []
-      : findMenuItemKeys(
-          currentRoute,
-          [...menuGroups, ...customerPortalGroups, controlPlaneMenuGroup],
-          controlPlane ? [] : [HOME_ROUTE],
-        );
+  const selectedKeys = findMenuItemKeys(
+    currentRoute,
+    [...menuGroups, ...customerPortalGroups, controlPlaneMenuGroup],
+    controlPlane ? [] : [HOME_ROUTE],
+  );
   const [lensView] = useLensView();
   const inLensWorkspace = currentRoute === LENS_ROUTE && lensView === "traces";
 
@@ -800,7 +760,6 @@ const Sidebar_: React.FC<SidebarProps> = ({
               className="h-9 w-full max-w-none justify-start shadow-none group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 [&_[data-slot=workspace-label]]:flex-1 [&_[data-slot=workspace-label]]:text-left group-data-[collapsible=icon]:[&_[data-slot=workspace-label]]:hidden"
             />
           )}
-          {!controlPlane && !inLensWorkspace && <AriaSidebarLink active={currentRoute === "aria"} />}
         </SidebarGroup>
         <SidebarContent>
           <ScrollArea className="min-h-0 flex-1">
@@ -830,9 +789,6 @@ const Sidebar_: React.FC<SidebarProps> = ({
         </SidebarContent>
 
         <SidebarFooter className="flex-none gap-2.5 border-t border-sidebar-border p-3">
-          {!controlPlane && isAdminRole(userRole) && (
-            <SidebarUsageCard accessToken={accessToken} collapsed={collapsed} onExpandRail={() => setOpen(true)} />
-          )}
           <SidebarAccountMenu onLogout={controlPlane?.logout ?? logout} collapsed={collapsed} />
         </SidebarFooter>
       </div>

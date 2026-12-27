@@ -30,7 +30,7 @@ const renderSettings = async (slackAlerting: boolean) => {
   renderWithProviders(
     <table>
       <tbody>
-        <AlertingSettings accessToken="sk-test" premiumUser={false} />
+        <AlertingSettings accessToken="sk-test" />
       </tbody>
     </table>,
   );

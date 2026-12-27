@@ -88,7 +88,6 @@ import EntityUsage, { EntityList } from "./EntityUsage/EntityUsage";
 import ModelViewToggle, { ModelViewType } from "./ModelViewToggle";
 import TopKeyView, { type TopKeyItem } from "@/components/UsagePage/components/EntityUsage/TopKeyView";
 import { getGlobalTopKeys } from "./EntityUsage/entityUsageAggregations";
-import { AriaUsageTrigger } from "@/components/liteadmin/LiteAdmin";
 import {
   usePromptCacheAlertsEnabled,
   useSpendReconciliationEnabled,
@@ -150,7 +149,7 @@ interface UsagePageProps {
 
 const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoading = false, defaultTimeRange }) => {
   const { t } = useTranslation();
-  const { accessToken, userRole, userId: userID, premiumUser, isViewOnly, isLoading: authLoading } = useAuthorized();
+  const { accessToken, userRole, userId: userID, isViewOnly, isLoading: authLoading } = useAuthorized();
   const [gatewayActivityData, setGatewayActivityData] = useState<FetchedGatewayActivity | null>(null);
 
   const defaultRange = useMemo(() => defaultUsageDateRange(defaultTimeRange), [defaultTimeRange]);
@@ -548,7 +547,6 @@ const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoadin
             <>
               {(usageView === "global" || usageView === "my-usage") && (
                 <>
-                  <AriaUsageTrigger />
                   <Button variant="outline" size="sm" onClick={() => setIsGlobalExportModalOpen(true)}>
                     <Download />
                     {t("usage.pageView.exportData")}
@@ -981,7 +979,6 @@ const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoadin
                     value: organization.organization_id,
                   })) || null
                 }
-                premiumUser={premiumUser}
               />
             )}
 
@@ -999,7 +996,6 @@ const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoadin
                     value: team.team_id,
                   })) || null
                 }
-                premiumUser={premiumUser}
                 dateValue={dateValue}
               />
             )}
@@ -1013,7 +1009,6 @@ const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoadin
                 userID={userID}
                 userRole={userRole}
                 entityList={null}
-                premiumUser={premiumUser}
                 dateValue={dateValue}
               />
             )}
@@ -1052,7 +1047,6 @@ const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoadin
                   userID={userID}
                   userRole={userRole}
                   entityList={allTags}
-                  premiumUser={premiumUser}
                   dateValue={dateValue}
                 />
               </>
@@ -1067,7 +1061,6 @@ const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoadin
                 entityList={
                   agentsResponse?.agents?.map((agent) => ({ label: agent.agent_name, value: agent.agent_id })) || null
                 }
-                premiumUser={premiumUser}
                 dateValue={dateValue}
               />
             )}
@@ -1080,7 +1073,6 @@ const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoadin
                 userID={userID}
                 userRole={userRole}
                 entityList={null}
-                premiumUser={premiumUser}
                 dateValue={dateValue}
               />
             )}

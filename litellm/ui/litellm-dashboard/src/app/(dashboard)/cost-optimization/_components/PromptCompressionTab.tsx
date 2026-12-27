@@ -193,23 +193,6 @@ const PromptCompressionTab: React.FC<PromptCompressionTabProps> = ({ accessToken
                   )}
                 </FormField>
               </FieldGroup>
-              <div className="mt-6 mb-4 rounded-lg border border-warning/20 bg-warning/10 p-3">
-                <p className="text-sm text-warning">
-                  <Trans
-                    i18nKey="costOptimization.promptCompression.form.enterpriseNotice"
-                    components={{
-                      pricing: (
-                        <a
-                          href="https://www.litellm.ai/#pricing"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="underline"
-                        />
-                      ),
-                    }}
-                  />
-                </p>
-              </div>
               <div className="flex justify-end">
                 <Button type="submit" disabled={isSaving}>
                   {isSaving && <UiLoadingSpinner className="size-4" />}

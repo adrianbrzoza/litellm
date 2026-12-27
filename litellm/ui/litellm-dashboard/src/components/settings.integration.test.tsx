@@ -292,22 +292,6 @@ describe("Settings", () => {
     expect(deprecationWarnings).not.toBeChecked();
   });
 
-  it("shows the enterprise link instead of the Region Outage Alerts switch for non-premium users", async () => {
-    renderWithProviders(<Settings {...defaultProps} />, { searchParams: { tab: "alerting-types" } });
-
-    const row = await screen.findByRole("row", { name: /Region Outage Alerts/ });
-    expect(within(row).getByRole("link", { name: /Enterprise Feature/ })).toBeInTheDocument();
-    expect(within(row).queryByRole("switch")).not.toBeInTheDocument();
-  });
-
-  it("shows the Region Outage Alerts switch for premium users", async () => {
-    renderWithProviders(<Settings {...defaultProps} premiumUser />, { searchParams: { tab: "alerting-types" } });
-
-    const row = await screen.findByRole("row", { name: /Region Outage Alerts/ });
-    expect(within(row).getByRole("switch")).toBeInTheDocument();
-    expect(within(row).queryByRole("link")).not.toBeInTheDocument();
-  });
-
   it("saves every other alert type, including ones without a switch, after one is turned off", async () => {
     mockGetCallbacksCall.mockResolvedValue(callbacksWithoutSlackAlerting);
     const user = userEvent.setup();

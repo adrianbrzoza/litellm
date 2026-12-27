@@ -8,7 +8,6 @@ import { useTranslation } from "react-i18next";
 import { useZodForm } from "@/lib/forms/useZodForm";
 
 import { TagsInput } from "@/app/(dashboard)/guardrails/_components/content_filter/TagsInput";
-import useAuthorized from "@/app/(dashboard)/hooks/useAuthorized";
 import { FormField } from "@/components/shared/form/FormField";
 import { UtcDateTimeInput } from "@/components/shared/form/UtcDateTimeInput";
 import { Badge } from "@/components/ui/badge";
@@ -30,11 +29,9 @@ import CacheControlInjectionPoints, {
   CACHE_CONTROL_TOOLTIP,
   type CacheControlInjectionPoint,
 } from "./add_model/cache_control_settings";
-import type { Team } from "./key_team_helpers/key_list";
 import type { CredentialItem } from "./networking";
 import NumericalInput from "./shared/numerical_input";
 import type { Tag } from "./tag_management/types";
-import { ModelTeamSelect } from "./view_model/ModelTeamSelect";
 import VectorStoreSelector from "./vector_store_management/VectorStoreSelector";
 import { formatPtuUtcDisplay } from "../utils/ptuDatetime";
 import { PTU_COUNT_FIELD, PTU_END_FIELD, PTU_RATE_FIELD, PTU_START_FIELD } from "../utils/ptuValidation";
@@ -90,7 +87,6 @@ const displayCost = (localModelData: any, field: TouchedPricingField, t: TFuncti
 interface ModelInfoEditFormProps {
   localModelData: any;
   modelData: { model_info: { team_id?: string | null } };
-  teamAlias: string | null;
   accessToken: string | null;
   isEditing: boolean;
   isSaving: boolean;
@@ -105,7 +101,6 @@ interface ModelInfoEditFormProps {
   tagsList: Record<string, Tag>;
   credentialsList: CredentialItem[];
   healthCheckModelOptions: { value: string; label: string }[];
-  teams: Team[] | null;
 }
 
 const Display: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -176,7 +171,6 @@ function createPricingTouches() {
 const ModelInfoEditForm: React.FC<ModelInfoEditFormProps> = ({
   localModelData,
   modelData,
-  teamAlias,
   accessToken,
   isEditing,
   isSaving,
@@ -191,10 +185,8 @@ const ModelInfoEditForm: React.FC<ModelInfoEditFormProps> = ({
   tagsList,
   credentialsList,
   healthCheckModelOptions,
-  teams,
 }) => {
   const { t } = useTranslation();
-  const { premiumUser } = useAuthorized();
   // Neither RHF's blur-based touchedFields nor its resettable dirtyFields matches antd's touched-on-change.
   const [{ has: isFieldTouched, mark: markTouched, clear: clearTouched }] = React.useState(createPricingTouches);
 
@@ -750,33 +742,6 @@ const ModelInfoEditForm: React.FC<ModelInfoEditFormProps> = ({
                   <pre className="mt-1 max-h-96 cursor-default overflow-auto rounded-sm border border-dashed bg-muted p-2 text-xs text-muted-foreground">
                     {JSON.stringify(localModelData.litellm_params, null, 2)}
                   </pre>
-                </Display>
-              )}
-            </div>
-
-            <div>
-              <FieldLabel>
-                {t("modelInfoEditForm.fields.team.label")}
-                {!premiumUser && <Hint text={t("addModel.addModelForm.teamByokEnterpriseOnly")} />}
-              </FieldLabel>
-              {isEditing ? (
-                <FormField control={form.control} name="team_id">
-                  {({ id, value, onChange, onBlur }) => (
-                    <ModelTeamSelect
-                      id={id}
-                      value={value}
-                      onChange={onChange}
-                      onBlur={onBlur}
-                      teams={teams}
-                      disabled={!premiumUser}
-                    />
-                  )}
-                </FormField>
-              ) : (
-                <Display>
-                  {teamAlias
-                    ? `${teamAlias} (${localModelData.model_info?.team_id})`
-                    : localModelData.model_info?.team_id || t("modelInfoEditForm.notSet")}
                 </Display>
               )}
             </div>

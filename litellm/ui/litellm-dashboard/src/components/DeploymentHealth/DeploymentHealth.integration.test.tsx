@@ -185,7 +185,8 @@ describe("deployment banner", () => {
     renderHealth();
 
     const banner = await screen.findByRole("alert", { name: "Deployment alert" });
-    expect(banner).toHaveTextContent("Your LiteLLM Enterprise license expires in 3 days (Oct 17, 2026)");
+    expect(banner).toHaveTextContent("Environment-credential login is enabled");
+    expect(banner).not.toHaveTextContent("Enterprise license");
     expect(banner).not.toHaveTextContent("No Redis configured");
     expect(banner).not.toHaveTextContent("more");
   });

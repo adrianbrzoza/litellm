@@ -184,14 +184,12 @@ export const keyEditFormSchema = z.object({
 });
 
 export interface MountedFieldGates {
-  canViewPolicies: boolean;
-  canViewPrompts: boolean;
   allowedIpsChanged?: boolean;
 }
 
 export const toSubmittedValues = (
   values: KeyEditFormValues,
-  { canViewPolicies, canViewPrompts, allowedIpsChanged }: MountedFieldGates,
+  { allowedIpsChanged }: MountedFieldGates,
 ): Record<string, unknown> => ({
   key_alias: values.key_alias,
   models: values.models,
@@ -217,13 +215,8 @@ export const toSubmittedValues = (
   max_parallel_requests: values.max_parallel_requests,
   default_estimated_output_tokens: values.default_estimated_output_tokens,
   default_estimated_output_tokens_per_model: values.default_estimated_output_tokens_per_model,
-  guardrails: values.guardrails,
-  disable_global_guardrails: values.disable_global_guardrails,
-  ...(canViewPolicies ? { policies: values.policies } : {}),
   tags: values.tags,
-  ...(canViewPrompts ? { prompts: values.prompts } : {}),
   access_group_ids: values.access_group_ids,
-  allowed_passthrough_routes: values.allowed_passthrough_routes,
   vector_stores: values.vector_stores,
   mcp_servers_and_groups: values.mcp_servers_and_groups,
   mcp_tool_permissions: values.mcp_tool_permissions,
@@ -231,7 +224,6 @@ export const toSubmittedValues = (
   skills: values.skills,
   organization_id: values.organization_id,
   team_id: values.team_id,
-  logging_settings: values.logging_settings,
   metadata: values.metadata,
   ...(typeof values.duration === "string" && values.duration.trim() === "" ? {} : { duration: values.duration }),
   token: values.token,

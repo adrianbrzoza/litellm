@@ -37,12 +37,7 @@ import { useActivityDateRange } from "@/app/(dashboard)/cost-optimization/_compo
 import { useEffect, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "@/i18n/i18n";
-import {
-  hasProxyWideSpendView,
-  isProxyAdminRole,
-  isUserTeamAdminForSingleTeam,
-  rolesWithWriteAccess,
-} from "../../utils/roles";
+import { hasProxyWideSpendView, isProxyAdminRole, isUserTeamAdminForSingleTeam } from "../../utils/roles";
 import { mapDisplayToInternalNames, mapInternalToDisplayNames } from "../callback_info_helpers";
 import AutoRotationView from "../common_components/AutoRotationView";
 import DeleteResourceModal from "../common_components/DeleteResourceModal";
@@ -70,7 +65,6 @@ import { extractMcpEntitlement } from "../mcp_server_management/mcpEntitlement";
 import ObjectPermissionsView from "../object_permissions_view";
 import { useAccessGroups } from "@/app/(dashboard)/hooks/accessGroups/useAccessGroups";
 import { mcpKeyOwnedAccessGroups } from "../mcp_server_management/effectiveMcpServers";
-import { RegenerateKeyModal } from "../organisms/RegenerateKeyModal";
 import { parseErrorMessage } from "../shared/errorUtils";
 import { appliedBudgets, type AppliedBudget } from "../shared/appliedBudgets";
 import { inheritedBudgetGates, keyOwnerBudgetSource, teamMemberBudgetGate } from "../shared/InheritedBudgetHint";
@@ -124,9 +118,8 @@ export default function KeyInfoView({
   tabParam = "detail_tab",
 }: KeyInfoViewProps) {
   const { t, i18n: locale } = useTranslation();
-  const { accessToken, userId: userID, userRole, premiumUser, isViewOnly } = useAuthorized();
+  const { accessToken, userId: userID, userRole, isViewOnly } = useAuthorized();
   const controlPlane = useControlPlane();
-  const enterpriseRegenTooltip = premiumUser ? undefined : t("keyDetail.keyInfoView.header.enterpriseOnly");
   const accessGroupNames = useModelAccessGroupNames();
   const { data: accessGroups } = useAccessGroups();
   const activityDateRange = useActivityDateRange();
@@ -136,7 +129,6 @@ export default function KeyInfoView({
     tabParam,
   );
   const queryClient = useQueryClient();
-  const canEditGuardrails = premiumUser || (userRole != null && rolesWithWriteAccess.includes(userRole));
   const { teams: teamsData } = useTeams();
   const { data: organizations } = useOrganizations();
   const { data: projects } = useProjects();
@@ -150,7 +142,6 @@ export default function KeyInfoView({
   }, [isEditing, refreshCurrentUser]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
-  const [isRegenerateModalOpen, setIsRegenerateModalOpen] = useState(false);
   const [isResetSpendModalOpen, setIsResetSpendModalOpen] = useState(false);
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
   const { mutate: resetKeySpend, isPending: resetSpendLoading } = useResetKeySpend();
@@ -164,11 +155,6 @@ export default function KeyInfoView({
     [currentKeyData],
   );
   const teamMemberBudgets = useTeamMemberBudgets(memberBudgetUserIds);
-  const [lastRegeneratedAt, setLastRegeneratedAt] = useState<Date | null>(null);
-  const [keyDataUpdateHeldUntilModalClose, setKeyDataUpdateHeldUntilModalClose] = useState<Partial<KeyResponse> | null>(
-    null,
-  );
-  const [isRecentlyRegenerated, setIsRecentlyRegenerated] = useState(false);
   const [policyGuardrails, setPolicyGuardrails] = useState<Record<string, string[]>>({});
   const [loadingPolicies, setLoadingPolicies] = useState(false);
   const [nowMs] = useState(() => Date.now());
@@ -213,16 +199,6 @@ export default function KeyInfoView({
 
     fetchPolicyGuardrails();
   }, [accessToken, controlPlane, currentKeyData?.metadata?.policies]);
-
-  // Reset recent regeneration indicator after 5 seconds
-  useEffect(() => {
-    if (isRecentlyRegenerated) {
-      const timer = setTimeout(() => {
-        setIsRecentlyRegenerated(false);
-      }, 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [isRecentlyRegenerated]);
 
   // Use currentKeyData instead of keyData throughout the component
   if (!currentKeyData) {
@@ -272,11 +248,8 @@ export default function KeyInfoView({
       const currentKey = formValues.token;
       formValues.key = currentKey;
 
-      // Guard premium features
-      if (!canEditGuardrails) {
-        delete formValues.guardrails;
-        delete formValues.prompts;
-      }
+      delete formValues.guardrails;
+      delete formValues.prompts;
 
       // Drop premium metadata fields that are empty AND were empty before.
       // The /key/update response echoes defaults like `policies: []` back into
@@ -502,38 +475,6 @@ export default function KeyInfoView({
     }
   };
 
-  const handleRegenerateKeyUpdate = (updatedKeyData: Partial<KeyResponse>) => {
-    const regeneratedAt = new Date();
-    // Update local state immediately with ALL the new data
-    setCurrentKeyData((prevData) => {
-      if (!prevData) return undefined;
-      const newData = {
-        ...prevData,
-        ...updatedKeyData, // This should include the new token (key-id)
-        // Update the created_at to show when it was regenerated
-        created_at: regeneratedAt.toISOString(),
-      };
-      return newData;
-    });
-
-    // Track regeneration timestamp
-    setLastRegeneratedAt(regeneratedAt);
-    setIsRecentlyRegenerated(true);
-
-    setKeyDataUpdateHeldUntilModalClose({
-      ...updatedKeyData,
-      created_at: regeneratedAt.toISOString(),
-    });
-  };
-
-  const handleRegenerateModalClose = () => {
-    setIsRegenerateModalOpen(false);
-    if (keyDataUpdateHeldUntilModalClose) {
-      setKeyDataUpdateHeldUntilModalClose(null);
-      onKeyDataUpdate?.(keyDataUpdateHeldUntilModalClose);
-    }
-  };
-
   const formatTimestamp = (timestamp: string | Date) =>
     t("keyDetail.keyInfoView.timestamp", localTimestampParts(timestamp, locale.language));
 
@@ -687,24 +628,13 @@ export default function KeyInfoView({
             }}
             status={keyStatus}
             onBack={onClose}
-            onRegenerate={() => setIsRegenerateModalOpen(true)}
             onDelete={() => setIsDeleteModalOpen(true)}
             onResetSpend={canResetSpend ? () => setIsResetSpendModalOpen(true) : undefined}
             onToggleBlocked={canBlockKey ? () => setIsBlockModalOpen(true) : undefined}
             isBlocked={isBlocked}
             canModifyKey={canModifyKey}
             backButtonText={backButtonText}
-            regenerateDisabled={Boolean(controlPlane) || !premiumUser}
-            regenerateTooltip={controlPlane ? t("controlPlane.actionUnavailable") : enterpriseRegenTooltip}
             tabs={<KeyTabsList showAutoRouter={hasProxyWideSpendView(userRole)} />}
-          />
-
-          {/* Add RegenerateKeyModal */}
-          <RegenerateKeyModal
-            selectedToken={currentKeyData}
-            visible={isRegenerateModalOpen}
-            onClose={handleRegenerateModalClose}
-            onKeyUpdate={handleRegenerateKeyUpdate}
           />
 
           {/* Delete Confirmation Modal */}
@@ -908,7 +838,6 @@ export default function KeyInfoView({
                     accessToken={accessToken}
                     userID={userID}
                     userRole={userRole}
-                    premiumUser={premiumUser}
                     editingMemberKeyAsTeamAdmin={editingMemberKeyAsTeamAdmin}
                     isViewOnly={isViewOnly}
                   />
@@ -969,16 +898,6 @@ export default function KeyInfoView({
                       <p className="text-sm font-medium">{t("keyDetail.keyInfoView.settings.created")}</p>
                       <p className="text-sm">{formatTimestamp(currentKeyData.created_at)}</p>
                     </div>
-
-                    {lastRegeneratedAt && (
-                      <div>
-                        <p className="text-sm font-medium">{t("keyDetail.keyInfoView.settings.lastRegenerated")}</p>
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm">{formatTimestamp(lastRegeneratedAt)}</p>
-                          <Badge variant="secondary">{t("keyDetail.keyInfoView.settings.recent")}</Badge>
-                        </div>
-                      </div>
-                    )}
 
                     <div>
                       <p className="text-sm font-medium">{t("keyDetail.keyInfoView.settings.expires")}</p>

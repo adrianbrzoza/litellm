@@ -12,7 +12,6 @@ import {
   Folder,
   KeyRound,
   Plus,
-  RefreshCw,
   Trash2,
   User,
   Users,
@@ -26,7 +25,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import CopyButton from "@/components/shared/CopyButton";
 import { StatusBadge, type StatusTone } from "@/components/shared/table_cells";
 import { orgDetailHref, teamDetailHref, userDetailHref } from "@/utils/entityLinks";
@@ -57,15 +55,12 @@ interface KeyInfoHeaderProps {
   status?: KeyStatus;
   onBack?: () => void;
   onCreateNew?: () => void;
-  onRegenerate?: () => void;
   onDelete?: () => void;
   onResetSpend?: () => void;
   onToggleBlocked?: () => void;
   isBlocked?: boolean;
   canModifyKey?: boolean;
   backButtonText?: string;
-  regenerateDisabled?: boolean;
-  regenerateTooltip?: string;
   tabs?: React.ReactNode;
 }
 
@@ -163,27 +158,15 @@ export function KeyInfoHeader({
   status = "active",
   onBack,
   onCreateNew,
-  onRegenerate,
   onDelete,
   onResetSpend,
   onToggleBlocked,
   isBlocked = false,
   canModifyKey = true,
   backButtonText = i18n.t("keyDetail.keyInfoHeader.backToKeys"),
-  regenerateDisabled = false,
-  regenerateTooltip,
   tabs,
 }: KeyInfoHeaderProps) {
   const { t } = useTranslation();
-  const regenerateButton = (
-    <span>
-      <Button variant="outline" size="sm" onClick={onRegenerate} disabled={regenerateDisabled}>
-        <RefreshCw className="size-3.5" />
-        {t("keyDetail.keyInfoHeader.regenerateKey")}
-      </Button>
-    </span>
-  );
-
   return (
     <header>
       {onCreateNew && (
@@ -248,16 +231,6 @@ export function KeyInfoHeader({
         </div>
         {canModifyKey && (
           <div className="flex items-center gap-2">
-            {regenerateTooltip ? (
-              <TooltipProvider delay={300}>
-                <Tooltip>
-                  <TooltipTrigger render={regenerateButton} />
-                  <TooltipContent>{regenerateTooltip}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            ) : (
-              regenerateButton
-            )}
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={

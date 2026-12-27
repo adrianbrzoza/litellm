@@ -6,7 +6,6 @@ import type { DailyActivityAggregatedResponse } from "@/components/UsagePage/dai
 import { EMPTY_DAILY_ACTIVITY_METADATA } from "@/components/UsagePage/dailyActivityApi";
 import { emitLocalStorageChange, setLocalStorageItem } from "@/utils/localStorageUtils";
 import { all_admin_roles } from "@/utils/roles";
-import { LiteAdminFrame } from "@/components/liteadmin/LiteAdmin";
 import HomeLanding from "./HomeLanding";
 import HomePage from "./HomePage";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -174,9 +173,9 @@ describe("HomePage", () => {
   it("keeps Home focused on usage without an embedded Aria composer", async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <LiteAdminFrame>
+        <>
           <HomePage />
-        </LiteAdminFrame>
+        </>
       </QueryClientProvider>,
     );
     expect(screen.queryByRole("region", { name: "Ask Aria Agent" })).not.toBeInTheDocument();

@@ -907,33 +907,6 @@ describe("TeamInfoView", () => {
   describe("settings and editing", () => {
     const policiesFormFieldLabel = () => screen.queryByText("Policies", { selector: "label" });
 
-    it("shows saved team policies and clears the last one", async () => {
-      const user = userEvent.setup({ delay: null });
-      const teamInfo = vi.mocked(networking.teamInfoCall);
-      teamInfo.mockResolvedValue(createMockTeamData({ metadata: { policies: ["review-policy"] } }));
-      vi.mocked(networking.getPolicyInfoWithGuardrails).mockResolvedValue({ resolved_guardrails: [] });
-      vi.mocked(networking.teamUpdateCall).mockImplementation(async () => {
-        teamInfo.mockResolvedValue(createMockTeamData({ metadata: { policies: [] } }));
-        return { data: {} as networking.Team, team_id: "test-team" };
-      });
-
-      renderWithProviders(<TeamInfoView {...defaultProps} />);
-
-      expect(await screen.findByText("review-policy")).toBeVisible();
-      await user.click(screen.getByRole("tab", { name: "Settings" }));
-      await user.click(await screen.findByRole("button", { name: /edit settings/i }));
-      const settings = within(screen.getByRole("tabpanel", { name: "Settings" }));
-      const policyChip = await settings.findByLabelText("review-policy");
-      expect(policyChip).toBeVisible();
-      await user.click(within(policyChip).getByRole("button"));
-      await user.click(screen.getByRole("button", { name: /save changes/i }));
-      await screen.findByRole("button", { name: /edit settings/i });
-
-      expect(networking.teamUpdateCall).toHaveBeenCalledWith("test-token", expect.objectContaining({ policies: [] }));
-      await user.click(screen.getByRole("tab", { name: "Overview" }));
-      expect(screen.queryByText("review-policy")).not.toBeInTheDocument();
-    });
-
     it("shows team logging integrations without offering key-only callback controls", async () => {
       const user = userEvent.setup({ delay: null });
       vi.mocked(networking.teamInfoCall).mockResolvedValue(
@@ -949,27 +922,9 @@ describe("TeamInfoView", () => {
       await user.click(screen.getByRole("tab", { name: "Settings" }));
       expect(screen.queryByText("Disabled Callbacks")).not.toBeInTheDocument();
       await user.click(await screen.findByRole("button", { name: /edit settings/i }));
-      expect(await screen.findByRole("button", { name: "Add Integration" })).toBeVisible();
+      await screen.findByLabelText("Team Name");
+      expect(screen.queryByRole("button", { name: "Add Integration" })).not.toBeInTheDocument();
       expect(screen.queryByText("Disabled Callbacks")).not.toBeInTheDocument();
-    });
-
-    it("should offer the policies field and load it for a caller with the viewPolicies capability", async () => {
-      const user = userEvent.setup({ delay: null });
-      vi.mocked(networking.teamInfoCall).mockResolvedValue(createMockTeamData());
-
-      renderWithProviders(<TeamInfoView {...defaultProps} />);
-
-      await waitFor(() => {
-        expect(networking.getPoliciesList).toHaveBeenCalled();
-      });
-      expect(can).toHaveBeenCalledWith("viewPolicies");
-
-      await user.click(screen.getByRole("tab", { name: "Settings" }));
-      await user.click(await screen.findByRole("button", { name: /edit settings/i }));
-
-      await waitFor(() => {
-        expect(policiesFormFieldLabel()).toBeInTheDocument();
-      });
     });
 
     it("should omit the policies field and skip the admin-only list without the capability", async () => {
@@ -1045,73 +1000,6 @@ describe("TeamInfoView", () => {
       await waitFor(() => {
         expect(screen.queryByLabelText("Team Name")).not.toBeInTheDocument();
       });
-    });
-
-    it("should disable secret manager settings for non-premium users", async () => {
-      const user = userEvent.setup({ delay: null });
-      vi.mocked(networking.teamInfoCall).mockResolvedValue(
-        createMockTeamData({
-          metadata: {
-            secret_manager_settings: { provider: "aws", secret_id: "abc" },
-          },
-        }),
-      );
-
-      renderWithProviders(<TeamInfoView {...defaultProps} premiumUser={false} />);
-
-      await waitFor(() => {
-        const teamNameElements = screen.queryAllByText("Test Team");
-        expect(teamNameElements.length).toBeGreaterThan(0);
-      });
-
-      const settingsTab = screen.getByRole("tab", { name: "Settings" });
-      await user.click(settingsTab);
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /edit settings/i })).toBeInTheDocument();
-      });
-
-      const editButton = screen.getByRole("button", { name: /edit settings/i });
-      await user.click(editButton);
-
-      const secretField = await screen.findByPlaceholderText(
-        '{"namespace": "admin", "mount": "secret", "path_prefix": "litellm"}',
-      );
-      expect(secretField).toBeDisabled();
-    });
-
-    it("should allow premium users to edit secret manager settings", async () => {
-      const user = userEvent.setup({ delay: null });
-      vi.mocked(networking.teamInfoCall).mockResolvedValue(
-        createMockTeamData({
-          metadata: {
-            secret_manager_settings: { provider: "aws", secret_id: "abc" },
-          },
-        }),
-      );
-      vi.mocked(networking.teamUpdateCall).mockResolvedValue({ data: {}, team_id: "123" } as any);
-
-      renderWithProviders(<TeamInfoView {...defaultProps} premiumUser={true} />);
-
-      await waitFor(() => {
-        const teamNameElements = screen.queryAllByText("Test Team");
-        expect(teamNameElements.length).toBeGreaterThan(0);
-      });
-
-      const settingsTab = screen.getByRole("tab", { name: "Settings" });
-      await user.click(settingsTab);
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /edit settings/i })).toBeInTheDocument();
-      });
-
-      const editButton = screen.getByRole("button", { name: /edit settings/i });
-      await user.click(editButton);
-
-      const secretField = await screen.findByPlaceholderText(
-        '{"namespace": "admin", "mount": "secret", "path_prefix": "litellm"}',
-      );
-      expect(secretField).toBeEnabled();
     });
 
     it("should add team member when form is submitted", async () => {
@@ -1838,19 +1726,6 @@ describe("TeamInfoView", () => {
       expect(await screen.findByText("Per-Model Budget (gpt-4): $5 per 1d, spent $1.25")).toBeInTheDocument();
     });
 
-    it("seeds the editor from the stored budget and keeps it read-only without an enterprise license", async () => {
-      const user = userEvent.setup({ delay: null });
-      vi.mocked(networking.teamInfoCall).mockResolvedValue(teamWithModelBudget());
-
-      renderWithProviders(<TeamInfoView {...defaultProps} premiumUser={false} />);
-
-      await openSettingsEditor(user);
-
-      expect(screen.getByPlaceholderText("Max Budget")).toHaveValue(5);
-      expect(screen.getByPlaceholderText("Max Budget")).toBeDisabled();
-      expect(screen.getByRole("button", { name: /Add Model Budget/i })).toBeDisabled();
-    });
-
     it("leaves model_max_budget out of a save that did not touch it", async () => {
       const user = userEvent.setup({ delay: null });
       vi.mocked(networking.teamInfoCall).mockResolvedValue(teamWithModelBudget());
@@ -1862,34 +1737,6 @@ describe("TeamInfoView", () => {
       await user.click(screen.getByRole("button", { name: /save changes/i }));
 
       expect(await savedPayload()).not.toHaveProperty("model_max_budget");
-    });
-
-    it("sends the edited cap for the model", async () => {
-      const user = userEvent.setup({ delay: null });
-      vi.mocked(networking.teamInfoCall).mockResolvedValue(teamWithModelBudget());
-      vi.mocked(networking.teamUpdateCall).mockResolvedValue({ data: {}, team_id: "123" } as any);
-
-      renderWithProviders(<TeamInfoView {...defaultProps} premiumUser={true} />);
-
-      await openSettingsEditor(user);
-      fireEvent.change(screen.getByPlaceholderText("Max Budget"), { target: { value: "2.5" } });
-      await user.click(screen.getByRole("button", { name: /save changes/i }));
-
-      expect((await savedPayload()).model_max_budget).toEqual({ "gpt-4": { budget_limit: 2.5, time_period: "1d" } });
-    });
-
-    it("sends an empty model_max_budget when the last row is removed, so the stored cap is cleared", async () => {
-      const user = userEvent.setup({ delay: null });
-      vi.mocked(networking.teamInfoCall).mockResolvedValue(teamWithModelBudget());
-      vi.mocked(networking.teamUpdateCall).mockResolvedValue({ data: {}, team_id: "123" } as any);
-
-      renderWithProviders(<TeamInfoView {...defaultProps} premiumUser={true} />);
-
-      await openSettingsEditor(user);
-      await user.click(screen.getByRole("button", { name: "Remove model budget" }));
-      await user.click(screen.getByRole("button", { name: /save changes/i }));
-
-      expect((await savedPayload()).model_max_budget).toEqual({});
     });
   });
 
@@ -1911,139 +1758,6 @@ describe("TeamInfoView", () => {
 
       await waitFor(() => {
         expect(screen.getByLabelText(/^Default Key Duration/)).toHaveValue("30d");
-      });
-    });
-  });
-
-  describe("guardrails dropdown grouping", () => {
-    const guardrail = (name: string, defaultOn: boolean) => ({
-      guardrail_name: name,
-      litellm_params: { default_on: defaultOn },
-    });
-
-    const openGuardrailsDropdown = async (user: ReturnType<typeof userEvent.setup>) => {
-      renderWithProviders(<TeamInfoView {...defaultProps} />);
-
-      await waitFor(() => {
-        const teamNameElements = screen.queryAllByText("Test Team");
-        expect(teamNameElements.length).toBeGreaterThan(0);
-      });
-
-      await user.click(screen.getByRole("tab", { name: "Settings" }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /edit settings/i })).toBeInTheDocument();
-      });
-
-      await user.click(screen.getByRole("button", { name: /edit settings/i }));
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/^Guardrails/)).toBeInTheDocument();
-      });
-
-      await user.click(screen.getByLabelText(/^Guardrails/));
-
-      const listbox = await screen.findByRole("listbox", {}, { timeout: 5000 });
-      return listbox.closest('[data-slot="combobox-content"]') as HTMLElement;
-    };
-
-    beforeEach(() => {
-      testQueryClient.clear();
-      vi.mocked(networking.teamInfoCall).mockResolvedValue(createMockTeamData());
-    });
-
-    it("should not render the Global or Other group headers when no global guardrails exist", async () => {
-      const user = userEvent.setup({ delay: null });
-      vi.mocked(networking.getUsableGuardrailsList).mockResolvedValue({
-        guardrails: [guardrail("dwacxzcz", false), guardrail("dwadsa", false)],
-      });
-
-      const dropdown = await openGuardrailsDropdown(user);
-
-      await waitFor(() => {
-        expect(within(dropdown).getByTitle("dwacxzcz")).toBeInTheDocument();
-      });
-      expect(within(dropdown).getByTitle("dwadsa")).toBeInTheDocument();
-      expect(within(dropdown).queryByText("Global")).not.toBeInTheDocument();
-      expect(within(dropdown).queryByText("Other")).not.toBeInTheDocument();
-    });
-
-    it("should not render the Global or Other group headers when every guardrail is global", async () => {
-      const user = userEvent.setup({ delay: null });
-      vi.mocked(networking.getUsableGuardrailsList).mockResolvedValue({
-        guardrails: [guardrail("always-on", true)],
-      });
-
-      const dropdown = await openGuardrailsDropdown(user);
-
-      await waitFor(() => {
-        expect(within(dropdown).getByTitle("always-on")).toBeInTheDocument();
-      });
-      expect(within(dropdown).queryByText("Global")).not.toBeInTheDocument();
-      expect(within(dropdown).queryByText("Other")).not.toBeInTheDocument();
-    });
-
-    it("should render both group headers when global and non-global guardrails exist", async () => {
-      const user = userEvent.setup({ delay: null });
-      vi.mocked(networking.getUsableGuardrailsList).mockResolvedValue({
-        guardrails: [guardrail("always-on", true), guardrail("opt-in", false)],
-      });
-
-      const dropdown = await openGuardrailsDropdown(user);
-
-      await waitFor(() => {
-        expect(within(dropdown).getByText("Global")).toBeInTheDocument();
-      });
-      expect(within(dropdown).getByText("Other")).toBeInTheDocument();
-      expect(within(dropdown).getByTitle("always-on")).toBeInTheDocument();
-      expect(within(dropdown).getByTitle("opt-in")).toBeInTheDocument();
-    });
-  });
-
-  describe("allowed pass through routes", () => {
-    beforeEach(() => {
-      testQueryClient.clear();
-      vi.mocked(networking.teamInfoCall).mockResolvedValue(createMockTeamData({ models: ["gpt-4"] }));
-      vi.mocked(networking.teamUpdateCall).mockResolvedValue({ data: {}, team_id: "123" } as any);
-      vi.mocked(networking.getPassThroughEndpointsCall).mockResolvedValue({
-        endpoints: [{ path: "/bedrock-passthrough", methods: ["POST"] }],
-      });
-    });
-
-    it("should show a route picked from the dropdown in the field and save it", async () => {
-      const user = userEvent.setup({ delay: null });
-
-      renderWithProviders(<TeamInfoView {...defaultProps} premiumUser={true} />);
-
-      await waitFor(() => {
-        expect(screen.queryAllByText("Test Team").length).toBeGreaterThan(0);
-      });
-
-      await user.click(screen.getByRole("tab", { name: "Settings" }));
-      await user.click(await screen.findByRole("button", { name: /edit settings/i }));
-
-      await user.click(await screen.findByRole("combobox", { name: "Select pass-through routes" }));
-
-      const option = await screen.findByText("POST /bedrock-passthrough");
-      await user.click(option);
-
-      await user.keyboard("{Escape}");
-
-      await waitFor(() => {
-        expect(screen.getByText("POST /bedrock-passthrough")).toBeInTheDocument();
-      });
-      await user.click(screen.getByRole("button", { name: /save changes/i }));
-
-      await waitFor(() => {
-        expect(networking.teamUpdateCall).toHaveBeenCalledWith(
-          "test-token",
-          expect.objectContaining({
-            team_id: "123",
-            metadata: expect.objectContaining({
-              allowed_passthrough_routes: ["/bedrock-passthrough"],
-            }),
-          }),
-        );
       });
     });
   });
@@ -3081,46 +2795,6 @@ describe("TeamInfoView - the exact bytes the update call sends", () => {
     expect(wireBody(payload)).not.toHaveProperty("default_team_member_models");
   });
 
-  it("puts the global guardrails back on the team when the kill switch is turned off again", async () => {
-    const user = userEvent.setup({ delay: null });
-    testQueryClient.clear();
-    vi.mocked(networking.getUsableGuardrailsList).mockResolvedValue({
-      guardrails: [
-        { guardrail_name: "always-on", litellm_params: { default_on: true } },
-        { guardrail_name: "opt-in", litellm_params: { default_on: false } },
-      ],
-    });
-    vi.mocked(networking.teamInfoCall).mockResolvedValue(
-      createMockTeamData({
-        models: ["gpt-4"],
-        metadata: { guardrails: ["opt-in"], disable_global_guardrails: true },
-      }),
-    );
-    vi.mocked(networking.teamUpdateCall).mockResolvedValue({ data: {}, team_id: "123" } as any);
-
-    renderWithProviders(<TeamInfoView {...props} premiumUser={true} />);
-    await waitFor(() => expect(screen.queryAllByText("Test Team").length).toBeGreaterThan(0));
-    await user.click(screen.getByRole("tab", { name: "Settings" }));
-    await user.click(await screen.findByRole("button", { name: /edit settings/i }));
-    await screen.findByLabelText("Team Name");
-
-    expect(screen.queryAllByLabelText("always-on")).toHaveLength(0);
-
-    await user.click(screen.getByRole("switch", { name: /Disable all global guardrails/ }));
-
-    expect(await screen.findAllByLabelText("always-on")).toHaveLength(1);
-
-    const payload = await save(user);
-
-    expect(payload.metadata).toStrictEqual(
-      expect.objectContaining({
-        guardrails: ["opt-in"],
-        opted_out_global_guardrails: [],
-        disable_global_guardrails: false,
-      }),
-    );
-  });
-
   it("sends a typed model rate limit as a number", async () => {
     const user = userEvent.setup({ delay: null });
     vi.mocked(networking.teamInfoCall).mockResolvedValue(
@@ -3654,14 +3328,6 @@ describe("TeamInfoView - disable_global_guardrails switch gating", () => {
 
     expect(screen.queryByRole("switch", { name: /Disable all global guardrails/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /Require Trace ID/i })).not.toBeInTheDocument();
-  });
-
-  it("shows the Disable all global guardrails switch to a proxy admin", async () => {
-    renderWithProviders(<TeamInfoView {...props} />);
-    await openEditForm();
-
-    expect(await screen.findByRole("switch", { name: /Disable all global guardrails/i })).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: /Require Trace ID/i })).toBeInTheDocument();
   });
 
   it("shows the stored trace requirement to a non-admin on the team overview", async () => {

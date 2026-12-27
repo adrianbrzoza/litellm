@@ -253,10 +253,6 @@ vi.mock("@/components/EntityUsageExport", () => ({
   ),
 }));
 
-vi.mock("@/components/liteadmin/LiteAdmin", () => ({
-  AriaUsageTrigger: () => <a href="/aria">Ask Aria</a>,
-}));
-
 vi.mock("@/app/(dashboard)/hooks/uiSettings/useExperimentalCostFeatures", () => ({
   useSpendReconciliationEnabled: vi.fn(() => true),
   usePromptCacheAlertsEnabled: vi.fn(() => true),
@@ -1628,30 +1624,19 @@ describe("UsagePage", () => {
   });
 
   describe("Aria Agent", () => {
-    it("offers a link to Aria without a second composer in global view", async () => {
+    it("does not render Aria controls in usage views", async () => {
       renderWithProviders(<UsagePage {...defaultProps} />);
 
       await waitFor(() => {
         expect(mockUserDailyActivityAggregatedCall).toHaveBeenCalled();
       });
 
-      expect(screen.getByRole("link", { name: "Ask Aria" })).toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "Ask Aria Agent" })).not.toBeInTheDocument();
-      expect(screen.queryByText("Ask AI")).not.toBeInTheDocument();
-    });
-
-    it("does not embed a second Aria composer in entity usage views", async () => {
-      renderWithProviders(<UsagePage {...defaultProps} />);
-
-      await waitFor(() => {
-        expect(mockUserDailyActivityAggregatedCall).toHaveBeenCalled();
-      });
-
-      act(() => {
+      await act(async () => {
         fireEvent.change(screen.getByTestId("usage-view-select"), { target: { value: "team" } });
       });
 
       expect(await screen.findByText("Entity Usage")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Ask Aria" })).not.toBeInTheDocument();
       expect(screen.queryByPlaceholderText(/Ask Aria/)).not.toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Ask Aria Agent" })).not.toBeInTheDocument();
     });

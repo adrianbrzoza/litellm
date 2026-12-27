@@ -374,7 +374,6 @@ describe("Sidebar (leftnav)", () => {
       "Guardrails Monitor",
       "Teams",
       "Internal Users",
-      "Organizations",
       "Access Groups",
       "Budgets",
       "AI Hub",
@@ -385,6 +384,14 @@ describe("Sidebar (leftnav)", () => {
     topLevelLabels.forEach((label) => {
       expect(screen.getByText(label)).toBeInTheDocument();
     });
+  });
+
+  it("omits paid-only gateway pages from the sidebar", () => {
+    renderWithProviders(<Sidebar {...defaultProps} />);
+
+    for (const label of ["Projects", "Organizations", "Telemetry"]) {
+      expect(screen.queryByRole("link", { name: new RegExp(label) })).not.toBeInTheDocument();
+    }
   });
 
   it("expands a nested tab to reveal its children (Tools > Search Tools)", async () => {
@@ -684,105 +691,12 @@ describe("Sidebar (leftnav)", () => {
     });
   });
 
-  it("should show Organizations tab for organization admins", () => {
-    mockUseAuthorized.mockReturnValue({
-      userId: "org-admin-user-id",
-      accessToken: "test-access-token",
-      userRole: "viewer",
-      isViewOnly: false,
-      token: "test-token",
-      userEmail: "orgadmin@example.com",
-      premiumUser: false,
-      disabledPersonalKeyCreation: false,
-      showSSOBanner: false,
-    });
-
-    mockUseOrganizations.mockReturnValue({
-      data: [
-        {
-          organization_id: "org-1",
-          organization_name: "Test Organization",
-          spend: 0,
-          max_budget: null,
-          models: [],
-          tpm_limit: null,
-          rpm_limit: null,
-          members: [
-            {
-              user_id: "org-admin-user-id",
-              user_role: "org_admin",
-            },
-          ],
-        },
-      ],
-      isLoading: false,
-      error: null,
-    } as any);
-
-    renderWithProviders(<Sidebar {...defaultProps} />);
-
-    expect(screen.getByText("Organizations")).toBeInTheDocument();
-  });
-
-  it("shows Projects to an internal user who administers a team", () => {
-    mockUseAuthorized.mockReturnValue(teamAdminAuthorization);
-    mockUseTeams.mockReturnValue({
-      data: [
-        {
-          members_with_roles: [{ user_id: "team-admin-user-id", role: "admin" }],
-        },
-      ],
-      isLoading: false,
-      error: null,
-    });
-
-    renderWithProviders(<Sidebar {...defaultProps} />);
-
-    expect(screen.getByRole("link", { name: /Projects/ })).toBeInTheDocument();
-  });
-
-  it("hides Projects from an internal user who is not a team admin", () => {
-    mockUseAuthorized.mockReturnValue(teamMemberAuthorization);
-
-    renderWithProviders(<Sidebar {...defaultProps} />);
-
-    expect(screen.queryByRole("link", { name: /Projects/ })).not.toBeInTheDocument();
-  });
-
   it.each([false, true])("links internal users to Skills with read-only=%s", (isViewOnly) => {
     mockUseAuthorized.mockReturnValue({ ...teamMemberAuthorization, isViewOnly });
 
     renderWithProviders(<Sidebar {...defaultProps} />);
 
     expect(screen.getByRole("link", { name: "Skills Hub" })).toHaveAttribute("href", "/ui/skills");
-  });
-
-  it.each([
-    { allowlist: ["teams"], visible: false },
-    { allowlist: ["teams", "projects"], visible: true },
-  ])("applies the internal-user page allowlist $allowlist to Projects for team admins", ({ allowlist, visible }) => {
-    mockUseAuthorized.mockReturnValue(teamAdminAuthorization);
-    mockUseTeams.mockReturnValue({
-      data: [
-        {
-          members_with_roles: [{ user_id: "team-admin-user-id", role: "admin" }],
-        },
-      ],
-      isLoading: false,
-      error: null,
-    });
-
-    renderWithProviders(<Sidebar {...defaultProps} enabledPagesInternalUsers={allowlist} />);
-
-    expect(screen.queryByRole("link", { name: /Projects/ }) !== null).toBe(visible);
-  });
-
-  it("shows Projects to a user whose global role is org admin", () => {
-    mockUseAuthorized.mockReturnValue({ ...teamMemberAuthorization, userRole: "Org Admin" });
-
-    renderWithProviders(<Sidebar {...defaultProps} />);
-
-    expect(screen.getByRole("link", { name: /Projects/ })).toHaveAttribute("href", "/ui/projects");
   });
 
   it.each([false, true])("keeps workspace and Chat discovery available with collapsed=%s", async (collapsed) => {
@@ -873,12 +787,6 @@ describe("Sidebar (leftnav)", () => {
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("data-active");
   });
 
-  it("does not highlight Home when the Aria workspace is active", () => {
-    navState.pathname = "/ui/aria";
-    renderWithProviders(<Sidebar {...defaultProps} />);
-    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("data-active");
-  });
-
   it.each(["?section=traces", "?tab=traces"])(
     "shows only the Lens workspace nav, no gateway pages, in old mode at %s",
     (search) => {
@@ -967,11 +875,6 @@ describe("Sidebar (leftnav)", () => {
     expect(link.querySelector("svg")).not.toBeNull();
   });
 
-  it("shows Projects without a Beta badge", () => {
-    renderWithProviders(<Sidebar {...defaultProps} />);
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/ui/projects");
-  });
-
   it("shows Cost Optimization without a Beta badge", () => {
     const { container } = renderWithProviders(<Sidebar {...defaultProps} />);
 
@@ -981,23 +884,13 @@ describe("Sidebar (leftnav)", () => {
     expect(costOptimization!).not.toHaveTextContent("Beta");
   });
 
-  it("shows Projects to an org admin without a Beta badge", () => {
-    mockUseAuthorized.mockReturnValue({ ...teamMemberAuthorization, userRole: "Org Admin" });
-
-    renderWithProviders(<Sidebar {...defaultProps} />);
-
-    const projects = screen.getByRole("link", { name: "Projects" });
-    expect(projects).toHaveAttribute("href", "/ui/projects");
-    expect(projects).not.toHaveTextContent("Beta");
-  });
-
-  it.each([
-    ["Cost Optimization", "/ui/cost-optimization"],
-    ["Projects", "/ui/projects"],
-  ])("titles the collapsed-rail link for %s without its badge text", (name, href) => {
-    renderWithProviders(<Sidebar {...defaultProps} collapsed />);
-    expect(screen.getByTitle(name)).toHaveAttribute("href", href);
-  });
+  it.each([["Cost Optimization", "/ui/cost-optimization"]])(
+    "titles the collapsed-rail link for %s without its badge text",
+    (name, href) => {
+      renderWithProviders(<Sidebar {...defaultProps} collapsed />);
+      expect(screen.getByTitle(name)).toHaveAttribute("href", href);
+    },
+  );
 
   it("leaves expanded-rail links untitled", () => {
     renderWithProviders(<Sidebar {...defaultProps} />);

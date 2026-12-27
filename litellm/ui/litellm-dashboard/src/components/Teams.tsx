@@ -2,7 +2,6 @@ import { LensCreateField } from "@/components/lens/LensControls";
 import { lensCreationMetadata, readLensPolicy, type LensPolicy } from "@/components/lens/lensPolicy";
 import { PageTabs, PageTabsBar, PageTabsTrigger } from "@/components/shared/Page";
 import { useOrganizations } from "@/app/(dashboard)/hooks/organizations/useOrganizations";
-import useCan from "@/app/(dashboard)/hooks/useCan";
 import AvailableTeamsPanel from "@/components/team/AvailableTeamsPanel";
 import TeamInfoView from "@/components/team/TeamInfo";
 import TeamSSOSettings from "@/components/TeamSSOSettings";
@@ -10,14 +9,12 @@ import { isProxyAdminRole } from "@/utils/roles";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input as UIInput } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FormField } from "@/components/shared/form/FormField";
 import { SearchSelect } from "@/components/shared/SearchSelect";
 import { labelWithDocsHint, labelWithHint } from "@/components/shared/form/LabelWithHint";
 import { useZodForm } from "@/lib/forms/useZodForm";
-import { TagsInput } from "@/app/(dashboard)/guardrails/_components/content_filter/TagsInput";
 import { TabsContent } from "@/components/ui/tabs";
 import { ChevronDown, Plus, Users } from "lucide-react";
 import type { TFunction } from "i18next";
@@ -37,10 +34,8 @@ import MetadataKeyValueFields, {
   metadataPairsToObject,
 } from "./common_components/MetadataKeyValueFields";
 import { useTeamMetadataSchema } from "@/app/(dashboard)/hooks/teams/useTeamMetadataSchema";
-import PassThroughRoutesSelector from "./common_components/PassThroughRoutesSelector";
 import AgentSelector from "./agent_management/AgentSelector";
 import ModelAliasManager from "./common_components/ModelAliasManager";
-import PremiumLoggingSettings from "./common_components/PremiumLoggingSettings";
 import RouterSettingsAccordion, { RouterSettingsAccordionValue } from "./common_components/RouterSettingsAccordion";
 import { fetchAvailableModelsForTeamOrKey } from "./key_team_helpers/fetch_available_models_team_key";
 import type { Team } from "./key_team_helpers/key_list";
@@ -52,12 +47,12 @@ import BudgetDurationDropdown, {
   getBudgetDurationLabel,
   NEVER_RESETS_BUDGET_DURATION,
 } from "./common_components/budget_duration_dropdown";
-import { Organization, getDefaultTeamSettings, getPoliciesList, teamDeleteCall } from "./networking";
+import { Organization, getDefaultTeamSettings, teamDeleteCall } from "./networking";
 import { useControlPlane } from "@/contexts/ControlPlaneContext";
 import NumericalInput from "./shared/numerical_input";
 import { BudgetWindowEntry, BudgetWindowsEditor } from "./key_team_helpers/BudgetWindowsEditor";
 import { budgetLimitsCreate, hasIncompleteBudgetLimits } from "./key_team_helpers/budgetLimitsPayload";
-import { ModelMaxBudget, ModelMaxBudgetField } from "./key_team_helpers/ModelMaxBudgetEditor";
+import type { ModelMaxBudget } from "./key_team_helpers/ModelMaxBudgetEditor";
 import { modelMaxBudgetUpdate } from "./key_team_helpers/modelMaxBudgetPayload";
 import VectorStoreSelector from "./vector_store_management/VectorStoreSelector";
 import SearchToolSelector from "./search_tools/SearchToolSelector";
@@ -69,7 +64,6 @@ interface TeamProps {
   userID: string | null;
   userRole: string | null;
   isViewOnly?: boolean;
-  premiumUser?: boolean;
 }
 
 import DeleteResourceModal from "./common_components/DeleteResourceModal";
@@ -77,8 +71,6 @@ import { teamCreateCall } from "./networking";
 import { normalizeTeamModelSelection } from "./team/teamModelAccess";
 import { ModelSelect } from "./ModelSelect/ModelSelect";
 import { StorePromptsToggle } from "./common_components/StorePromptsToggle";
-import { codeSamples } from "@/i18n/untranslated/codeSamples";
-import { useGuardrailList } from "@/app/(dashboard)/hooks/guardrails/useGuardrailList";
 
 const SUPPRESSED_BY_DESCRIPTION = "";
 
@@ -226,7 +218,7 @@ const getAdminOrganizations = (
 };
 
 // @deprecated
-const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly = false, premiumUser = false }) => {
+const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly = false }) => {
   const { t } = useTranslation();
   const { data: organizationsData } = useOrganizations();
   const organizations = organizationsData ?? null;
@@ -289,15 +281,11 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
   const [isTeamDeleting, setIsTeamDeleting] = useState(false);
   // Add this state near the other useState declarations
   const controlPlane = useControlPlane();
-  const canViewPolicies = useCan("viewPolicies") && !controlPlane;
-  const guardrailsList = useGuardrailList(accessToken).names;
-  const [policiesList, setPoliciesList] = useState<string[]>([]);
-  const [loggingSettings, setLoggingSettings] = useState<any[]>([]);
   const [lensPolicy, setLensPolicy] = useState<LensPolicy>(null);
   const [modelAliases, setModelAliases] = useState<{ [key: string]: string }>({});
   const [budgetLimits, setBudgetLimits] = useState<BudgetWindowEntry[]>([]);
-  const [modelMaxBudget, setModelMaxBudget] = useState<ModelMaxBudget>({});
-  const [teamMemberModelMaxBudget, setTeamMemberModelMaxBudget] = useState<ModelMaxBudget>({});
+  const modelMaxBudget: ModelMaxBudget = {};
+  const teamMemberModelMaxBudget: ModelMaxBudget = {};
   const [routerSettings, setRouterSettings] = useState<RouterSettingsAccordionValue | null>(null);
   const [routerSettingsKey, setRouterSettingsKey] = useState<number>(0);
 
@@ -315,24 +303,6 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
         duration: defaultBudgetDuration,
       })
     : undefined;
-
-  useEffect(() => {
-    const fetchPolicies = async () => {
-      try {
-        if (accessToken == null) {
-          return;
-        }
-
-        const response = await getPoliciesList(accessToken);
-        const policyNames = response.policies.map((p: { policy_name: string }) => p.policy_name);
-        setPoliciesList(policyNames);
-      } catch (error) {
-        console.error("Failed to fetch policies:", error);
-      }
-    };
-
-    if (canViewPolicies) fetchPolicies();
-  }, [accessToken, canViewPolicies]);
 
   const openCreateTeamModal = () => {
     // Org admins must scope a team to an org, so with exactly one we preselect it.
@@ -360,12 +330,9 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
     setMcpSettingsOpen(false);
     setAgentSettingsOpen(false);
     setSearchToolSettingsOpen(false);
-    setLoggingSettings([]);
     setLensPolicy(null);
     setModelAliases({});
     setBudgetLimits([]);
-    setModelMaxBudget({});
-    setTeamMemberModelMaxBudget({});
     setRouterSettings(null);
     setRouterSettingsKey((prev) => prev + 1);
   };
@@ -430,7 +397,7 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
     }
     try {
       if (accessToken != null) {
-        let organizationId = formValues?.organization_id || currentOrg?.organization_id;
+        const organizationId = formValues?.organization_id || currentOrg?.organization_id;
         if (organizationId === "" || typeof organizationId !== "string") {
           formValues.organization_id = null;
         } else {
@@ -443,30 +410,8 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
 
         toast.info(t("teams.page.toasts.creating"));
 
-        const metadataObject = lensCreationMetadata(
-          {
-            ...metadataPairsToObject(formValues.metadata),
-            ...(loggingSettings.length > 0
-              ? { logging: loggingSettings.filter((config) => config.callback_name) }
-              : {}),
-          },
-          lensPolicy,
-        );
+        const metadataObject = lensCreationMetadata(metadataPairsToObject(formValues.metadata), lensPolicy);
         formValues.metadata = Object.keys(metadataObject).length > 0 ? JSON.stringify(metadataObject) : undefined;
-
-        if (formValues.secret_manager_settings) {
-          if (typeof formValues.secret_manager_settings === "string") {
-            if (formValues.secret_manager_settings.trim() === "") {
-              delete formValues.secret_manager_settings;
-            } else {
-              try {
-                formValues.secret_manager_settings = JSON.parse(formValues.secret_manager_settings);
-              } catch (e) {
-                throw new Error("Failed to parse secret manager settings: " + e);
-              }
-            }
-          }
-        }
 
         const hasSearchTools =
           Array.isArray(formValues.object_permission_search_tools) &&
@@ -594,7 +539,6 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
   const mountedCreateValues = (values: TeamCreateFormValues): Record<string, unknown> => {
     const unmounted = new Set<string>([
       ...(additionalSettingsOpen ? [] : ADDITIONAL_SETTINGS_FIELDS),
-      ...(additionalSettingsOpen && canViewPolicies ? [] : ["policies"]),
       ...(mcpSettingsOpen ? [] : MCP_SETTINGS_FIELDS),
       ...(agentSettingsOpen ? [] : AGENT_SETTINGS_FIELDS),
       ...(searchToolSettingsOpen ? [] : SEARCH_TOOL_SETTINGS_FIELDS),
@@ -610,7 +554,7 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
       return false;
     }
     for (let i = 0; i < team.members_with_roles.length; i++) {
-      let member = team.members_with_roles[i];
+      const member = team.members_with_roles[i];
       if (member.user_id == userID && member.role == "admin") {
         return true;
       }
@@ -708,7 +652,6 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
           is_proxy_admin={userRole == "Admin"}
           userModels={userModels}
           editTeam={editTeam}
-          premiumUser={premiumUser}
           framed
         />
       ) : (
@@ -874,14 +817,6 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
                     </FieldLabel>
                     <BudgetWindowsEditor value={budgetLimits} onChange={setBudgetLimits} />
                   </Field>
-                  <ModelMaxBudgetField
-                    key={`model-max-budget-${routerSettingsKey}`}
-                    premiumUser={premiumUser}
-                    value={modelMaxBudget}
-                    onChange={setModelMaxBudget}
-                    availableModels={userModels}
-                    hint={t("teams.page.create.fields.modelMaxBudgetHint")}
-                  />
                   <FormField control={form.control} name="tpm_limit" label={t("teams.page.create.fields.tpmLimit")}>
                     {({ ref, value, ...field }) => (
                       <NumericalInput {...field} ref={ref} value={value ?? ""} step={1} width={400} />
@@ -972,15 +907,6 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
                             />
                           )}
                         </FormField>
-                        <ModelMaxBudgetField
-                          key={`team-member-model-max-budget-${routerSettingsKey}`}
-                          label={t("teams.page.create.fields.teamMemberModelMaxBudget.label")}
-                          premiumUser={premiumUser}
-                          value={teamMemberModelMaxBudget}
-                          onChange={setTeamMemberModelMaxBudget}
-                          availableModels={userModels}
-                          hint={t("teams.page.create.fields.teamMemberModelMaxBudget.hint")}
-                        />
                         <FormField
                           control={form.control}
                           name="team_member_key_duration"
@@ -1022,73 +948,6 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
                             <NumericalInput {...field} ref={ref} value={value ?? ""} step={1} width={400} />
                           )}
                         </FormField>
-                        <FormField
-                          control={form.control}
-                          name="secret_manager_settings"
-                          label={t("teams.page.create.fields.secretManagerSettings.label")}
-                          description={
-                            premiumUser
-                              ? t("teams.page.create.fields.secretManagerSettings.premiumDescription")
-                              : t("teams.page.create.fields.secretManagerSettings.upgradeDescription")
-                          }
-                        >
-                          {({ ref, value, ...field }) => (
-                            <Textarea
-                              {...field}
-                              ref={ref}
-                              value={value ?? ""}
-                              rows={4}
-                              placeholder={codeSamples.teams.vaultConfigJson}
-                              disabled={!premiumUser}
-                            />
-                          )}
-                        </FormField>
-                        <FormField
-                          control={form.control}
-                          name="guardrails"
-                          className="mt-8"
-                          label={labelWithDocsHint(
-                            t("teams.page.create.fields.guardrails.label"),
-                            t("teams.page.create.fields.guardrails.hint"),
-                            "https://docs.litellm.ai/docs/proxy/guardrails/quick_start",
-                          )}
-                          description={t("teams.page.create.fields.guardrails.description")}
-                        >
-                          {({ id, value, onChange }) => (
-                            <TagsInput
-                              id={id}
-                              value={value ?? []}
-                              onValueChange={onChange}
-                              options={guardrailsList.map((name) => ({ value: name, label: name }))}
-                              placeholder={t("teams.page.create.fields.guardrails.placeholder")}
-                            />
-                          )}
-                        </FormField>
-                        {isProxyAdminRole(userRole || "") && (
-                          <FormField
-                            control={form.control}
-                            name="disable_global_guardrails"
-                            className="mt-4"
-                            label={labelWithHint(
-                              t("teams.page.create.fields.disableGlobalGuardrails.label"),
-                              t("teams.page.create.fields.disableGlobalGuardrails.hint"),
-                            )}
-                            description={
-                              premiumUser
-                                ? t("teams.page.create.fields.disableGlobalGuardrails.premiumDescription")
-                                : t("teams.page.create.fields.disableGlobalGuardrails.upgradeDescription")
-                            }
-                          >
-                            {({ id, value, onChange }) => (
-                              <Switch
-                                id={id}
-                                disabled={!premiumUser}
-                                checked={value === true}
-                                onCheckedChange={onChange}
-                              />
-                            )}
-                          </FormField>
-                        )}
                         {canEditAsProxyAdmin && (
                           <FormField
                             control={form.control}
@@ -1101,29 +960,6 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
                           >
                             {({ id, value, onChange }) => (
                               <Switch id={id} checked={value === true} onCheckedChange={onChange} />
-                            )}
-                          </FormField>
-                        )}
-                        {canViewPolicies && (
-                          <FormField
-                            control={form.control}
-                            name="policies"
-                            className="mt-8"
-                            label={labelWithDocsHint(
-                              t("teams.page.create.fields.policies.label"),
-                              t("teams.page.create.fields.policies.hint"),
-                              "https://docs.litellm.ai/docs/proxy/guardrails/guardrail_policies",
-                            )}
-                            description={t("teams.page.create.fields.policies.description")}
-                          >
-                            {({ id, value, onChange }) => (
-                              <TagsInput
-                                id={id}
-                                value={value ?? []}
-                                onValueChange={onChange}
-                                options={policiesList.map((name) => ({ value: name, label: name }))}
-                                placeholder={t("teams.page.create.fields.policies.placeholder")}
-                              />
                             )}
                           </FormField>
                         )}
@@ -1161,34 +997,6 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
                               value={value}
                               accessToken={accessToken || ""}
                               placeholder={t("teams.page.create.fields.vectorStores.placeholder")}
-                            />
-                          )}
-                        </FormField>
-                        <FormField
-                          control={form.control}
-                          name="allowed_passthrough_routes"
-                          className="mt-8"
-                          label={
-                            !premiumUser
-                              ? labelWithHint(
-                                  t("teams.page.create.fields.passThroughRoutes.label"),
-                                  t("teams.page.create.fields.passThroughRoutes.upgradeHint"),
-                                )
-                              : !isProxyAdminRole(userRole || "")
-                                ? labelWithHint(
-                                    t("teams.page.create.fields.passThroughRoutes.label"),
-                                    t("teams.page.create.fields.passThroughRoutes.proxyAdminOnlyHint"),
-                                  )
-                                : t("teams.page.create.fields.passThroughRoutes.label")
-                          }
-                        >
-                          {({ value, onChange }) => (
-                            <PassThroughRoutesSelector
-                              value={value}
-                              onChange={onChange}
-                              accessToken={accessToken || ""}
-                              placeholder={t("teams.page.create.fields.passThroughRoutes.placeholder")}
-                              disabled={!premiumUser || !isProxyAdminRole(userRole || "")}
                             />
                           )}
                         </FormField>
@@ -1333,22 +1141,6 @@ const Teams: React.FC<TeamProps> = ({ accessToken, userID, userRole, isViewOnly 
                           />
                         )}
                       </FormField>
-                    </CollapsibleContent>
-                  </Collapsible>
-
-                  <Collapsible className="mt-8 mb-8 overflow-hidden rounded-lg border">
-                    <CollapsibleTrigger className="group/section flex w-full items-center justify-between px-4 py-3 text-left">
-                      <b>{t("teams.page.create.sections.logging")}</b>
-                      <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/section:rotate-180" />
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="px-4 pb-3">
-                      <div className="mt-4">
-                        <PremiumLoggingSettings
-                          value={loggingSettings}
-                          onChange={setLoggingSettings}
-                          premiumUser={premiumUser}
-                        />
-                      </div>
                     </CollapsibleContent>
                   </Collapsible>
 

@@ -3,8 +3,6 @@ import { useGuardrails } from "@/app/(dashboard)/hooks/guardrails/useGuardrails"
 import { useTags } from "@/app/(dashboard)/hooks/tags/useTags";
 import { all_admin_roles, isUserTeamAdminForAnyTeam } from "@/utils/roles";
 import { modelCreationScope } from "@/utils/modelPermissions";
-import { Switch } from "@/components/ui/switch";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchSelect, type SearchSelectOption } from "@/components/shared/SearchSelect";
@@ -101,7 +99,7 @@ const AddModelForm: React.FC<AddModelFormProps> = ({
   // Using a unique ID to force the ConnectionErrorDisplay to remount and run a fresh test
   const [connectionTestId, setConnectionTestId] = useState<string>("");
 
-  const { accessToken, userRole, premiumUser, userId, isViewOnly } = useAuthorized();
+  const { accessToken, userRole, userId, isViewOnly } = useAuthorized();
   const {
     data: providerMetadata,
     isLoading: isProviderMetadataLoading,
@@ -161,7 +159,6 @@ const AddModelForm: React.FC<AddModelFormProps> = ({
     setIsResultModalVisible(true);
   };
 
-  const [isTeamOnly, setIsTeamOnly] = useState<boolean>(false);
   const [modelAccessGroups, setModelAccessGroups] = useState<string[]>([]);
   // Team admin specific state
   const [teamAdminSelectedTeam, setTeamAdminSelectedTeam] = useState<string | null>(null);
@@ -447,61 +444,6 @@ const AddModelForm: React.FC<AddModelFormProps> = ({
                         </span>
                         <div className="grow border-t border-border"></div>
                       </div>
-                      {/* Team-only Model Switch - Only show for proxy admins, not team admins */}
-                      {(isAdmin || !isTeamAdmin) && (
-                        <Field className="mb-4">
-                          <FieldLabel>
-                            {labelWithHint(
-                              t("addModel.addModelForm.teamByokModel"),
-                              t("addModel.addModelForm.teamByokModelHint"),
-                            )}
-                          </FieldLabel>
-                          <SimpleTooltip
-                            content={!premiumUser ? t("addModel.addModelForm.teamByokEnterpriseOnly") : ""}
-                            side="top"
-                          >
-                            <span className="inline-flex">
-                              <Switch
-                                checked={isTeamOnly}
-                                onCheckedChange={(checked) => {
-                                  setIsTeamOnly(checked);
-                                  if (!checked) {
-                                    form.setValue("team_id", undefined);
-                                  }
-                                }}
-                                disabled={!premiumUser}
-                                aria-label={t("addModel.addModelForm.teamByokModel")}
-                              />
-                            </span>
-                          </SimpleTooltip>
-                        </Field>
-                      )}
-
-                      {/* Conditional Team Selection */}
-                      {isTeamOnly && !requiresTeamScope && (
-                        <MountedFormField
-                          label={labelWithHint(
-                            t("addModel.addModelForm.selectTeam"),
-                            t("addModel.addModelForm.teamOnlyHint"),
-                          )}
-                          name="team_id"
-                          className="mb-4"
-                          required={isTeamOnly && !isAdmin}
-                          rules={
-                            isTeamOnly && !isAdmin
-                              ? { validate: { required: requiredRule(t("addModel.addModelForm.teamOnlyRequired")) } }
-                              : undefined
-                          }
-                        >
-                          {(control) => (
-                            <TeamDropdown
-                              value={control.value as string | undefined}
-                              onChange={control.onChange}
-                              disabled={!premiumUser}
-                            />
-                          )}
-                        </MountedFormField>
-                      )}
                       {isAdmin && (
                         <>
                           <MountedFormField

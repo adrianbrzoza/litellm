@@ -753,7 +753,7 @@ describe("CreateUserButton", () => {
       expect(submittedPayload().models).toEqual(["no-default-models"]);
     });
 
-    it("should send budget_limits and model_max_budget when configured by a licensed admin", async () => {
+    it("sends budget_limits without the removed per-model budget editor", async () => {
       const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
       vi.mocked(networking.modelAvailableCall).mockResolvedValue({ data: [{ id: "gpt-4" }] });
       mockUserCreateCall.mockResolvedValue({ data: { user_id: "u8" } });
@@ -767,29 +767,14 @@ describe("CreateUserButton", () => {
       const budgetInputsAfterWindow = within(dialog).getAllByPlaceholderText("Max Budget");
       await user.type(budgetInputsAfterWindow[0], "50");
 
-      await user.click(within(dialog).getByRole("button", { name: /add model budget/i }));
-      await user.click(within(dialog).getByPlaceholderText("Select model"));
-      await user.click(await screen.findByText("gpt-4"));
-      const budgetInputsAfterModel = within(dialog).getAllByPlaceholderText("Max Budget");
-      await user.type(budgetInputsAfterModel[1], "12");
-
       await user.click(within(dialog).getByRole("button", { name: /invite user/i }));
 
       await waitFor(() => {
         expect(mockUserCreateCall).toHaveBeenCalled();
       });
       expect(submittedPayload().budget_limits).toEqual([{ budget_duration: "24h", max_budget: 50 }]);
-      expect(submittedPayload().model_max_budget).toEqual({
-        "gpt-4": { budget_limit: 12, time_period: "30d" },
-      });
-    });
-
-    it("should lock the per-model budget editor when premiumUser is false", async () => {
-      const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
-      renderWithProviders(<CreateUserButton {...defaultProps} possibleUIRoles={ROLES} premiumUser={false} />);
-      const dialog = await openStandaloneModal(user);
-
-      expect(within(dialog).getByRole("button", { name: /add model budget/i })).toBeDisabled();
+      expect(submittedPayload()).not.toHaveProperty("model_max_budget");
+      expect(within(dialog).queryByRole("button", { name: /add model budget/i })).not.toBeInTheDocument();
     });
   });
 });

@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, renderWithProviders, screen, within } from "../../../tests/test-utils";
+import { describe, expect, it } from "vitest";
+import { renderWithProviders, screen } from "../../../tests/test-utils";
 import AlertThresholds from "./AlertThresholds";
 
 const thresholds = {
@@ -10,21 +10,11 @@ const thresholds = {
 };
 
 describe("AlertThresholds", () => {
-  it("saves exactly the values on screen after the thresholds are refetched mid-edit", async () => {
-    const save = vi.fn().mockResolvedValue(undefined);
-    const props = { enterprise: true, readOnly: false, pending: false, save };
-    const { rerender } = renderWithProviders(<AlertThresholds thresholds={thresholds} {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit thresholds" }));
-    const multiplier = (group: string) =>
-      within(screen.getByRole("group", { name: group })).getByRole("spinbutton", { name: "Times the usual value" });
-    fireEvent.change(multiplier("Spend"), { target: { value: "4" } });
-    rerender(
-      <AlertThresholds thresholds={{ ...thresholds, traffic: { multiplier: 7, minimum_increase: 900 } }} {...props} />,
-    );
-    const shownTraffic = (multiplier("Traffic") as HTMLInputElement).valueAsNumber;
-    fireEvent.click(screen.getByRole("button", { name: "Save thresholds" }));
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0][0].spend.multiplier).toBe(4);
-    expect(save.mock.calls[0][0].traffic.multiplier).toBe(shownTraffic);
+  it("shows the configured thresholds without edit controls", () => {
+    renderWithProviders(<AlertThresholds thresholds={thresholds} />);
+
+    expect(screen.getByRole("heading", { name: "Performance alert thresholds" })).toBeInTheDocument();
+    expect(screen.getByText("Spend")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit thresholds" })).not.toBeInTheDocument();
   });
 });

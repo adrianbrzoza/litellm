@@ -7245,7 +7245,7 @@
       "title": "性能监控",
       "loading": "正在加载监控设置…",
       "allowance": "已生成 {{used}} / {{limit}} 条免费告警。",
-      "enterprise": "企业版已开启。",
+      "enterprise": "已开启。",
       "off": "已关闭。已保存的告警仍可查看。",
       "exhausted": "您已用完全部 5 条免费告警，新的性能告警已暂停。",
       "disabledByConfig": "已在代理设置中禁用。",

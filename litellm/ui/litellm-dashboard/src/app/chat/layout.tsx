@@ -19,7 +19,6 @@ function ChatLayoutContent({ children }: { children: React.ReactNode }) {
     userId,
     userEmail,
     userAlias,
-    premiumUser,
     isLoading: isIdentityLoading,
     isAuthorized,
   } = useAuthorized();
@@ -48,7 +47,6 @@ function ChatLayoutContent({ children }: { children: React.ReactNode }) {
             userEmail={userEmail ?? ""}
             userAlias={userAlias}
             userRole={userRole ?? ""}
-            premiumUser={premiumUser ?? false}
           >
             <PluginModeProvider accessToken={accessToken}>
               <ChatShell>{children}</ChatShell>

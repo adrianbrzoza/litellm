@@ -21,10 +21,9 @@ interface alertingSettingsItem {
 
 interface AlertingSettingsProps {
   accessToken: string | null;
-  premiumUser: boolean;
 }
 
-const AlertingSettings: React.FC<AlertingSettingsProps> = ({ accessToken, premiumUser }) => {
+const AlertingSettings: React.FC<AlertingSettingsProps> = ({ accessToken }) => {
   const { t } = useTranslation();
   const [alertingSettings, setAlertingSettings] = useState<alertingSettingsItem[]>([]);
 
@@ -105,7 +104,6 @@ const AlertingSettings: React.FC<AlertingSettingsProps> = ({ accessToken, premiu
       handleInputChange={handleInputChange}
       handleResetField={handleResetField}
       handleSubmit={handleSubmit}
-      premiumUser={premiumUser}
     />
   );
 };

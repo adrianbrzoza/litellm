@@ -226,7 +226,7 @@ describe("ModelsAndEndpointsPage ?team drill-in", () => {
     vi.clearAllMocks();
   });
 
-  it("shows the Disable all global guardrails switch to a proxy admin session", async () => {
+  it("does not offer the team global guardrails switch to a proxy admin session", async () => {
     const user = userEvent.setup({ delay: null });
     renderWithProviders(<ModelsAndEndpointsPage />, { searchParams: { team: "team-a1b2" } });
 
@@ -234,7 +234,7 @@ describe("ModelsAndEndpointsPage ?team drill-in", () => {
     await user.click(await screen.findByRole("button", { name: /edit settings/i }));
     await screen.findByLabelText(/Team Name/);
 
-    expect(screen.getByRole("switch", { name: /Disable all global guardrails/i })).toBeChecked();
+    expect(screen.queryByRole("switch", { name: /Disable all global guardrails/i })).not.toBeInTheDocument();
   });
 
   it("keeps the switch hidden from an internal user session on the same team", async () => {

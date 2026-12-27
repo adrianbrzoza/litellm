@@ -91,7 +91,7 @@ const PolicySelector: React.FC<PolicySelectorProps> = ({
     <div className="min-w-0">
       <MultiSelect
         disabled={disabled}
-        placeholder={disabled ? t("policySelector.premiumOnly") : t("policySelector.placeholder")}
+        placeholder={t("policySelector.placeholder")}
         onValueChange={handlePolicyChange}
         value={value}
         loading={loading}

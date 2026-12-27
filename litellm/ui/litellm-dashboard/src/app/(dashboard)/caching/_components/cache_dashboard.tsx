@@ -89,12 +89,11 @@ interface CachePageProps {
   token: string | null;
   userRole: string | null;
   userID: string | null;
-  premiumUser: boolean;
 }
 
 // Helper function to deep-parse a JSON string if possible
 
-const CacheDashboard: React.FC<CachePageProps> = ({ accessToken, token, userRole, userID, premiumUser }) => {
+const CacheDashboard: React.FC<CachePageProps> = ({ accessToken, token, userRole, userID }) => {
   const { t, i18n } = useTranslation();
   const anchor1 = useComboboxAnchor();
   const anchor2 = useComboboxAnchor();

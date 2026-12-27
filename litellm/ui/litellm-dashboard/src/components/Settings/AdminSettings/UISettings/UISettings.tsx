@@ -22,8 +22,6 @@ import BackgroundChatSettings from "./BackgroundChatSettings";
 import { productNames } from "@/i18n/untranslated/productNames";
 import { isProxyAdminRole } from "@/utils/roles";
 
-const ariaAccessValues = ["none", "own_usage", "own_and_team_usage"] as const;
-
 interface SettingRowProps {
   ariaLabel: string;
   checked: boolean;
@@ -96,8 +94,6 @@ export default function UISettings() {
   const values = data?.values ?? {};
   const usageRange = getUsageTimeRangeOption(values.usage_default_time_range).settingValue;
   const usageRangeConfigOwned = data?.source?.usage_default_time_range === "config";
-  const ariaConfigOwned = data?.source?.disable_aria === "config";
-  const ariaAccessConfigOwned = data?.source?.aria_internal_user_access === "config";
   const blogPostsConfigOwned = data?.source?.disable_blog_posts === "config";
   const moyaiUrl = (values.moyai_url as string | undefined) ?? null;
   const isMoyaiEnabled = values.enable_moyai_ui !== false;
@@ -432,70 +428,6 @@ export default function UISettings() {
               </Select>
               {usageRangeConfigOwned && (
                 <p className="text-sm text-muted-foreground">{t("adminPanel.uiSettings.usageRange.managedByConfig")}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <SettingRow
-                checked={values.disable_aria === true}
-                disabled={isUpdating || ariaConfigOwned}
-                onCheckedChange={(checked) =>
-                  updateSettings(
-                    { disable_aria: checked },
-                    {
-                      onSuccess: () => toast.success(t("adminPanel.uiSettings.toasts.updated")),
-                      onError: (error) => toast.fromError(error),
-                    },
-                  )
-                }
-                ariaLabel={t("adminPanel.uiSettings.settings.disableAria.label")}
-                label={t("adminPanel.uiSettings.settings.disableAria.label")}
-                description={t("adminPanel.uiSettings.settings.disableAria.description")}
-              />
-              {ariaConfigOwned && (
-                <p className="text-sm text-muted-foreground">
-                  {t("adminPanel.uiSettings.settings.disableAria.managedByConfig")}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="aria-internal-user-access">
-                {t("adminPanel.uiSettings.settings.ariaInternalUserAccess.label")}
-              </Label>
-              <p className="text-sm text-muted-foreground">
-                {t("adminPanel.uiSettings.settings.ariaInternalUserAccess.description")}
-              </p>
-              <Select
-                value={values.aria_internal_user_access ?? "own_usage"}
-                items={ariaAccessValues.map((value) => ({
-                  value,
-                  label: t(`adminPanel.uiSettings.settings.ariaInternalUserAccess.${value}`),
-                }))}
-                disabled={isUpdating || ariaAccessConfigOwned}
-                onValueChange={(value) =>
-                  updateSettings(
-                    { aria_internal_user_access: value },
-                    {
-                      onSuccess: () => toast.success(t("adminPanel.uiSettings.toasts.updated")),
-                      onError: (error) => toast.fromError(error),
-                    },
-                  )
-                }
-              >
-                <SelectTrigger id="aria-internal-user-access" className="w-64">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ariaAccessValues.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {t(`adminPanel.uiSettings.settings.ariaInternalUserAccess.${value}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {ariaAccessConfigOwned && (
-                <p className="text-sm text-muted-foreground">
-                  {t("adminPanel.uiSettings.settings.disableAria.managedByConfig")}
-                </p>
               )}
             </div>
             <div className="space-y-2">

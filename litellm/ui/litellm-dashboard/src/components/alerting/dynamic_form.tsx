@@ -25,7 +25,6 @@ interface DynamicFormProps {
   handleInputChange: (fieldName: string, newValue: any) => void;
   handleResetField: (fieldName: string, index: number) => void;
   handleSubmit: (formValues: Record<string, any>) => void;
-  premiumUser: boolean;
 }
 
 const DynamicForm: React.FC<DynamicFormProps> = ({
@@ -33,10 +32,10 @@ const DynamicForm: React.FC<DynamicFormProps> = ({
   handleInputChange,
   handleResetField,
   handleSubmit,
-  premiumUser,
 }) => {
   const { t } = useTranslation();
   const form = useZodForm(alertingFormSchema, { defaultValues: {} });
+  const editableSettings = alertingSettings.filter((setting) => !setting.premium_field);
 
   const onFinish = (formData: AlertingFormValues) => {
     if (!isEmptyAlertingSubmission(formData)) {
@@ -102,23 +101,13 @@ const DynamicForm: React.FC<DynamicFormProps> = ({
 
   return (
     <form onSubmit={form.handleSubmit(onFinish)} noValidate>
-      {alertingSettings.map((value, index) => (
+      {editableSettings.map((value, index) => (
         <TableRow key={index}>
           <TableCell>
             <p className="text-sm">{value.field_name}</p>
             <p className="mt-1 text-[0.65rem] italic text-muted-foreground">{value.field_description}</p>
           </TableCell>
-          {value.premium_field && !premiumUser ? (
-            <TableCell>
-              <Button className="flex items-center justify-center">
-                <a href="https://forms.gle/W3U4PZpJGFHWtHyA9" target="_blank">
-                  {t("loggingAndAlerts.alerting.enterpriseFeature")}
-                </a>
-              </Button>
-            </TableCell>
-          ) : (
-            <TableCell>{renderControl(value)}</TableCell>
-          )}
+          <TableCell>{renderControl(value)}</TableCell>
           <TableCell>{renderStorageBadge(value)}</TableCell>
           <TableCell>
             <Button

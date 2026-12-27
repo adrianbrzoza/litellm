@@ -3,9 +3,9 @@ import useTeams from "@/app/(dashboard)/hooks/useTeams";
 import { renderWithProviders } from "../../../tests/test-utils";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { KeyResponse, Team } from "../key_team_helpers/key_list";
-import { apiClient, keyDeleteCall, keyUpdateCall, regenerateKeyCall, teamInfoCall } from "../networking";
+import { apiClient, keyDeleteCall, keyUpdateCall, teamInfoCall } from "../networking";
 import { QueryClient } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import i18n from "@/i18n/i18n";
@@ -666,7 +666,7 @@ describe("KeyInfoView", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Regenerate key")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /more key actions/i })).toBeInTheDocument();
     });
     await openMoreKeyActions();
     expect(await screen.findByRole("menuitem", { name: /delete key/i })).toBeInTheDocument();
@@ -712,7 +712,7 @@ describe("KeyInfoView", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Regenerate key")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /more key actions/i })).toBeInTheDocument();
     });
     await openMoreKeyActions();
     expect(await screen.findByRole("menuitem", { name: /delete key/i })).toBeInTheDocument();
@@ -737,7 +737,7 @@ describe("KeyInfoView", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Regenerate key")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /more key actions/i })).toBeInTheDocument();
     });
     await openMoreKeyActions();
     expect(await screen.findByRole("menuitem", { name: /delete key/i })).toBeInTheDocument();
@@ -1674,89 +1674,6 @@ describe("KeyInfoView", () => {
       });
 
       invalidateSpy.mockRestore();
-    });
-  });
-
-  describe("regenerate on a German-locale browser", () => {
-    const isoLikeLocaleString = vi.mocked(Date.prototype.toLocaleString).getMockImplementation();
-    const numericDateTime: Intl.DateTimeFormatOptions = {
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      second: "numeric",
-    };
-    const germanDateTime = new Intl.DateTimeFormat("de-DE", numericDateTime);
-
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date("2026-01-20T12:00:00Z"));
-      vi.mocked(Date.prototype.toLocaleString).mockImplementation(function (this: Date) {
-        return germanDateTime.format(this);
-      });
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-      if (isoLikeLocaleString) {
-        vi.mocked(Date.prototype.toLocaleString).mockImplementation(isoLikeLocaleString);
-      }
-    });
-
-    it("shows the regeneration time as the key's created time", async () => {
-      vi.mocked(useAuthorized).mockReturnValue({
-        ...baseUseAuthorizedMock,
-        userId: "proxy-admin-user",
-        userRole: "proxy_admin",
-      });
-      renderWithProviders(
-        <KeyInfoView
-          keyData={MOCK_KEY_DATA}
-          onClose={() => {}}
-          keyId="test-key-id"
-          onKeyDataUpdate={() => {}}
-          teams={[]}
-        />,
-      );
-
-      await userEvent.click(await screen.findByRole("button", { name: "Regenerate key" }));
-      await userEvent.click(await screen.findByRole("button", { name: "Regenerate" }));
-      await waitFor(() => expect(regenerateKeyCall).toHaveBeenCalled());
-      await userEvent.keyboard("{Escape}");
-      await userEvent.click(screen.getByRole("tab", { name: "Settings" }));
-
-      const settings = within(screen.getByRole("tabpanel"));
-      const lastRegenerated = within(settings.getByText("Last Regenerated").parentElement!).getByText(/ at /);
-      expect(lastRegenerated).toHaveTextContent("2026");
-      expect(settings.getByText("Created").nextElementSibling).toHaveTextContent(lastRegenerated.textContent!);
-    });
-
-    it("hands the parent the regeneration time as an ISO timestamp", async () => {
-      vi.mocked(useAuthorized).mockReturnValue({
-        ...baseUseAuthorizedMock,
-        userId: "proxy-admin-user",
-        userRole: "proxy_admin",
-      });
-      const onKeyDataUpdate = vi.fn();
-      renderWithProviders(
-        <KeyInfoView
-          keyData={MOCK_KEY_DATA}
-          onClose={() => {}}
-          keyId="test-key-id"
-          onKeyDataUpdate={onKeyDataUpdate}
-          teams={[]}
-        />,
-      );
-
-      await userEvent.click(await screen.findByRole("button", { name: "Regenerate key" }));
-      await userEvent.click(await screen.findByRole("button", { name: "Regenerate" }));
-      await waitFor(() => expect(regenerateKeyCall).toHaveBeenCalled());
-      await userEvent.keyboard("{Escape}");
-
-      expect(onKeyDataUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({ token: "regenerated-token", created_at: "2026-01-20T12:00:00.000Z" }),
-      );
     });
   });
 });

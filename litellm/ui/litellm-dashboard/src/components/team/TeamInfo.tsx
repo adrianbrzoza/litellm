@@ -46,11 +46,10 @@ import { SimpleTooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { UiLoadingSpinner } from "@/components/ui/ui-loading-spinner";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FormField } from "@/components/shared/form/FormField";
-import { labelWithDocsHint, labelWithHint } from "@/components/shared/form/LabelWithHint";
+import { labelWithHint } from "@/components/shared/form/LabelWithHint";
 import { MultiSelect } from "@/components/shared/MultiSelect";
 import { SearchSelect } from "@/components/shared/SearchSelect";
 import { useZodForm } from "@/lib/forms/useZodForm";
-import { TagsInput } from "@/app/(dashboard)/guardrails/_components/content_filter/TagsInput";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useVisitedTabs } from "@/hooks/useVisitedTabs";
 import { toast } from "@/lib/toast";
@@ -60,7 +59,6 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/i18n/i18n";
 import { useFieldArray } from "react-hook-form";
 import { z } from "zod";
-import GuardrailsSelect from "./GuardrailsSelect";
 import {
   type CallerEditAccess,
   parseTeamEditAccess,
@@ -81,12 +79,7 @@ import {
   budgetLimitsUpdate,
   hasIncompleteBudgetLimits,
 } from "../key_team_helpers/budgetLimitsPayload";
-import {
-  ModelBudgetUsage,
-  ModelMaxBudget,
-  ModelMaxBudgetField,
-  modelMaxBudgetToEntries,
-} from "../key_team_helpers/ModelMaxBudgetEditor";
+import { ModelBudgetUsage, ModelMaxBudget, modelMaxBudgetToEntries } from "../key_team_helpers/ModelMaxBudgetEditor";
 import { modelMaxBudgetUpdate, StoredModelMaxBudget } from "../key_team_helpers/modelMaxBudgetPayload";
 import {
   ALL_PROXY_MODELS,
@@ -108,7 +101,6 @@ import { SemanticCacheControls } from "@/components/shared/SemanticCacheControls
 import ModelAliasManager from "../common_components/ModelAliasManager";
 import AgentSelector from "../agent_management/AgentSelector";
 import DeleteResourceModal from "../common_components/DeleteResourceModal";
-import PassThroughRoutesSelector from "../common_components/PassThroughRoutesSelector";
 import GuardrailSettingsView from "../GuardrailSettingsView";
 import LoggingSettingsView from "../logging_settings_view";
 import MCPServerSelector from "../mcp_server_management/MCPServerSelector";
@@ -130,7 +122,6 @@ import NumericalInput from "../shared/numerical_input";
 import VectorStoreSelector from "../vector_store_management/VectorStoreSelector";
 import SearchToolSelector from "../search_tools/SearchToolSelector";
 import SkillSelector from "../skills/SkillSelector";
-import EditLoggingSettings from "./EditLoggingSettings";
 import RouterSettingsAccordion, { RouterSettingsAccordionRef } from "../common_components/RouterSettingsAccordion";
 import { RouterWeightsSummary } from "../common_components/RouterSettingsSummary";
 import { StorePromptsToggle } from "../common_components/StorePromptsToggle";
@@ -397,7 +388,6 @@ export interface TeamInfoProps {
   is_proxy_admin: boolean;
   userModels: string[];
   editTeam: boolean;
-  premiumUser?: boolean;
   framed?: boolean;
 }
 
@@ -663,7 +653,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
   is_proxy_admin,
   userModels,
   editTeam,
-  premiumUser = false,
   onUpdate,
   framed = false,
 }) => {
@@ -738,7 +727,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
   // Models currently selected in the team edit form, used to scope the per-model
   // rate limit dropdown to models this team actually has access to.
   const watchedModels = form.watch("models");
-  const killSwitchOn = form.watch("disable_global_guardrails");
   const watchedBudgetAlertRows = form.watch("max_budget_alert_emails");
   const watchedSoftBudget = form.watch("soft_budget");
   const watchedSoftBudgetEmails = form.watch("soft_budget_alerting_emails");
@@ -818,12 +806,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
     }
     setTeamModelAliases(modelAliases);
     startEditing();
-  };
-
-  const applyKillSwitchToGuardrails = (checked: boolean) => {
-    const current = form.getValues("guardrails") ?? [];
-    const nonGlobals = current.filter((name) => !globalGuardrailNames.has(name));
-    form.setValue("guardrails", checked ? nonGlobals : [...Array.from(globalGuardrailNames), ...nonGlobals]);
   };
 
   const mountedUpdateValues = (values: TeamUpdateFormValues): Record<string, unknown> => {
@@ -1661,16 +1643,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
                 />
               )}
             </FormField>
-            <div className="sm:col-span-2">
-              <ModelMaxBudgetField
-                label={t("teams.teamInfo.editForm.teamMemberSettings.defaultPerModelBudget")}
-                premiumUser={premiumUser}
-                value={teamMemberModelMaxBudget}
-                onChange={setTeamMemberModelMaxBudget}
-                availableModels={teamPerModelLimitOptions(info.models, info.access_group_models ?? [], userModels)}
-                hint={t("teams.teamInfo.editForm.teamMemberSettings.defaultPerModelBudgetHint")}
-              />
-            </div>
             <FormField
               control={memberDefaultsForm.control}
               name="team_member_key_duration"
@@ -2251,15 +2223,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
                     <BudgetWindowsEditor value={teamBudgetLimits} onChange={setTeamBudgetLimits} />
                   </Field>
 
-                  <ModelMaxBudgetField
-                    premiumUser={premiumUser}
-                    value={teamModelMaxBudget}
-                    onChange={setTeamModelMaxBudget}
-                    availableModels={perModelLimitModels}
-                    usage={info.model_max_budget_usage}
-                    hint={t("teams.teamInfo.editForm.perModelBudgetHint")}
-                  />
-
                   <FormField control={form.control} name="tpm_limit" label={t("teams.teamInfo.editForm.tpmLimit")}>
                     {({ ref, value, ...field }) => <NumericalInput {...field} ref={ref} value={value ?? ""} step={1} />}
                   </FormField>
@@ -2445,55 +2408,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
                     />
                   </Field>
 
-                  <FormField
-                    control={form.control}
-                    name="guardrails"
-                    label={labelWithDocsHint(
-                      t("teams.teamInfo.editForm.guardrails"),
-                      t("teams.teamInfo.editForm.guardrailsHint"),
-                      "https://docs.litellm.ai/docs/proxy/guardrails/quick_start",
-                    )}
-                  >
-                    {({ id, value, onChange }) => (
-                      <GuardrailsSelect
-                        id={id}
-                        value={value ?? []}
-                        onValueChange={onChange}
-                        globalGuardrails={globalGuardrails.map((g) => ({
-                          name: g.guardrail_name,
-                          disabled: Boolean(killSwitchOn),
-                        }))}
-                        otherGuardrails={otherGuardrails.map((g) => ({
-                          name: g.guardrail_name,
-                          disabled: false,
-                        }))}
-                        globalGuardrailNames={globalGuardrailNames}
-                      />
-                    )}
-                  </FormField>
-
-                  {is_proxy_admin && (
-                    <FormField
-                      control={form.control}
-                      name="disable_global_guardrails"
-                      label={labelWithHint(
-                        t("teams.teamInfo.editForm.disableGlobalGuardrails"),
-                        t("teams.teamInfo.editForm.disableGlobalGuardrailsHint"),
-                      )}
-                    >
-                      {({ id, value, onChange }) => (
-                        <Switch
-                          id={id}
-                          checked={value === true}
-                          onCheckedChange={(checked) => {
-                            onChange(checked);
-                            applyKillSwitchToGuardrails(checked);
-                          }}
-                        />
-                      )}
-                    </FormField>
-                  )}
-
                   {canEditAsProxyAdmin && (
                     <FormField
                       control={form.control}
@@ -2505,28 +2419,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
                     >
                       {({ id, value, onChange }) => (
                         <Switch id={id} checked={value === true} onCheckedChange={onChange} />
-                      )}
-                    </FormField>
-                  )}
-
-                  {canViewPolicies && (
-                    <FormField
-                      control={form.control}
-                      name="policies"
-                      label={labelWithDocsHint(
-                        t("teams.teamInfo.editForm.policies"),
-                        t("teams.teamInfo.editForm.policiesHint"),
-                        "https://docs.litellm.ai/docs/proxy/guardrails/guardrail_policies",
-                      )}
-                    >
-                      {({ id, value, onChange }) => (
-                        <TagsInput
-                          id={id}
-                          value={value ?? []}
-                          onValueChange={onChange}
-                          options={policiesList.map((name) => ({ value: name, label: name }))}
-                          placeholder={t("teams.teamInfo.editForm.policiesPlaceholder")}
-                        />
                       )}
                     </FormField>
                   )}
@@ -2559,34 +2451,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
                         value={value}
                         accessToken={accessToken || ""}
                         placeholder={t("teams.teamInfo.editForm.vectorStoresPlaceholder")}
-                      />
-                    )}
-                  </FormField>
-
-                  <FormField
-                    control={form.control}
-                    name="allowed_passthrough_routes"
-                    label={
-                      !premiumUser
-                        ? labelWithHint(
-                            t("teams.teamInfo.editForm.passThroughRoutes"),
-                            t("teams.teamInfo.editForm.passThroughRoutesPremiumHint"),
-                          )
-                        : !is_proxy_admin
-                          ? labelWithHint(
-                              t("teams.teamInfo.editForm.passThroughRoutes"),
-                              t("teams.teamInfo.editForm.passThroughRoutesAdminOnlyHint"),
-                            )
-                          : t("teams.teamInfo.editForm.passThroughRoutes")
-                    }
-                  >
-                    {({ value, onChange }) => (
-                      <PassThroughRoutesSelector
-                        value={value}
-                        onChange={onChange}
-                        accessToken={accessToken || ""}
-                        placeholder={t("teams.teamInfo.editForm.passThroughRoutesPlaceholder")}
-                        disabled={!premiumUser || !is_proxy_admin}
                       />
                     )}
                   </FormField>
@@ -2694,38 +2558,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
                         }))}
                         placeholder={t("teams.teamInfo.editForm.organizationPlaceholder")}
                         emptyText={t("teams.teamInfo.editForm.organizationEmpty")}
-                      />
-                    )}
-                  </FormField>
-
-                  <FormField
-                    control={form.control}
-                    name="logging_settings"
-                    label={t("teams.teamInfo.editForm.loggingSettings")}
-                  >
-                    {({ value, onChange }) => (
-                      <EditLoggingSettings value={(value as unknown[]) ?? []} onChange={onChange} />
-                    )}
-                  </FormField>
-
-                  <FormField
-                    control={form.control}
-                    name="secret_manager_settings"
-                    label={t("teams.teamInfo.editForm.secretManagerSettings")}
-                    description={
-                      premiumUser
-                        ? t("teams.teamInfo.editForm.secretManagerSettingsDescription")
-                        : t("teams.teamInfo.editForm.secretManagerSettingsPremiumHint")
-                    }
-                  >
-                    {({ ref, value, ...field }) => (
-                      <Textarea
-                        {...field}
-                        ref={ref}
-                        value={value ?? ""}
-                        rows={6}
-                        placeholder={codeSamples.teams.vaultConfigJson}
-                        disabled={!premiumUser}
                       />
                     )}
                   </FormField>
@@ -3089,10 +2921,7 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
           title: t("teams.teamInfo.editMember.title"),
           showEmail: true,
           showUserId: true,
-          roleOptions: [
-            { label: t("teams.teamInfo.editMember.roleAdmin"), value: "admin" },
-            { label: t("teams.teamInfo.editMember.roleUser"), value: "user" },
-          ],
+          roleOptions: [{ label: t("teams.teamInfo.editMember.roleUser"), value: "user" }],
           additionalFields: [
             {
               name: "max_budget_in_team",
@@ -3147,20 +2976,6 @@ const TeamInfoView: React.FC<TeamInfoProps> = ({
                 </span>
               ),
               type: "utc-datetime" as const,
-            },
-            {
-              name: "model_max_budget",
-              label: (
-                <span>
-                  {t("teams.teamInfo.editMember.modelMaxBudget")}{" "}
-                  <SimpleTooltip content={t("teams.teamInfo.editMember.modelMaxBudgetTooltip")}>
-                    <Info className="ml-1 inline size-3.5 align-text-bottom" />
-                  </SimpleTooltip>
-                </span>
-              ),
-              type: "model-max-budget" as const,
-              availableModels: perModelLimitModels,
-              premiumUser,
             },
             {
               name: "tpm_limit",

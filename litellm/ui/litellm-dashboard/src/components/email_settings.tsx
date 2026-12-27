@@ -16,7 +16,6 @@ const EMAIL_SERVICE = "email";
 
 interface EmailSettingsProps {
   accessToken: string | null;
-  premiumUser: boolean;
   alerts: any[];
 }
 
@@ -67,7 +66,7 @@ const PREMIUM_ONLY_FIELDS = ["EMAIL_LOGO_URL", "EMAIL_SUPPORT_CONTACT"];
 
 const SENSITIVE_FIELD_PATTERN = /(PASSWORD|SECRET|KEY|TOKEN)/i;
 
-const EmailSettings: React.FC<EmailSettingsProps> = ({ accessToken, premiumUser, alerts }) => {
+const EmailSettings: React.FC<EmailSettingsProps> = ({ accessToken, alerts }) => {
   const { t } = useTranslation();
   const [visibleFields, setVisibleFields] = useState<Record<string, boolean>>({});
   const { control, getValues } = useZodForm(destinationVariablesSchema, { defaultValues: {} });
@@ -130,64 +129,53 @@ const EmailSettings: React.FC<EmailSettingsProps> = ({ accessToken, premiumUser,
             .filter((alert) => alert.name === "email")
             .map((alert, index) => (
               <div key={index} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {Object.entries(alert.variables ?? {}).map(([key, value]) => {
-                  const isLocked = !premiumUser && PREMIUM_ONLY_FIELDS.includes(key);
-                  const isSensitive = SENSITIVE_FIELD_PATTERN.test(key);
-                  const isVisible = visibleFields[key] || false;
-                  return (
-                    <div key={key} className="space-y-1">
-                      {isLocked ? (
-                        <a
-                          href="https://forms.gle/W3U4PZpJGFHWtHyA9"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-sm text-primary underline underline-offset-4"
-                        >
-                          ✨ {key}
-                        </a>
-                      ) : (
+                {Object.entries(alert.variables ?? {})
+                  .filter(([key]) => !PREMIUM_ONLY_FIELDS.includes(key))
+                  .map(([key, value]) => {
+                    const isSensitive = SENSITIVE_FIELD_PATTERN.test(key);
+                    const isVisible = visibleFields[key] || false;
+                    return (
+                      <div key={key} className="space-y-1">
                         <p className="text-sm">
                           {key === "PROXY_BASE_URL" ? t("loggingAndAlerts.emailSettings.gatewayUrl") : key}
                         </p>
-                      )}
-                      <InputGroup className="max-w-100">
-                        <Controller
-                          control={control}
-                          name={key}
-                          defaultValue={toDestinationFieldValue(value)}
-                          render={({ field }) => (
-                            <InputGroupInput
-                              name={key}
-                              aria-label={
-                                key === "PROXY_BASE_URL" ? t("loggingAndAlerts.emailSettings.gatewayUrl") : key
-                              }
-                              defaultValue={value as string}
-                              onChange={field.onChange}
-                              type={isSensitive && !isVisible ? "password" : "text"}
-                              disabled={isLocked}
-                            />
+                        <InputGroup className="max-w-100">
+                          <Controller
+                            control={control}
+                            name={key}
+                            defaultValue={toDestinationFieldValue(value)}
+                            render={({ field }) => (
+                              <InputGroupInput
+                                name={key}
+                                aria-label={
+                                  key === "PROXY_BASE_URL" ? t("loggingAndAlerts.emailSettings.gatewayUrl") : key
+                                }
+                                defaultValue={value as string}
+                                onChange={field.onChange}
+                                type={isSensitive && !isVisible ? "password" : "text"}
+                              />
+                            )}
+                          />
+                          {isSensitive && (
+                            <InputGroupAddon align="inline-end">
+                              <InputGroupButton
+                                size="icon-xs"
+                                onClick={() => toggleFieldVisibility(key)}
+                                aria-label={
+                                  isVisible
+                                    ? t("loggingAndAlerts.emailSettings.hideCredential")
+                                    : t("loggingAndAlerts.emailSettings.showCredential")
+                                }
+                              >
+                                {isVisible ? <EyeOff /> : <Eye />}
+                              </InputGroupButton>
+                            </InputGroupAddon>
                           )}
-                        />
-                        {isSensitive && (
-                          <InputGroupAddon align="inline-end">
-                            <InputGroupButton
-                              size="icon-xs"
-                              onClick={() => toggleFieldVisibility(key)}
-                              aria-label={
-                                isVisible
-                                  ? t("loggingAndAlerts.emailSettings.hideCredential")
-                                  : t("loggingAndAlerts.emailSettings.showCredential")
-                              }
-                            >
-                              {isVisible ? <EyeOff /> : <Eye />}
-                            </InputGroupButton>
-                          </InputGroupAddon>
-                        )}
-                      </InputGroup>
-                      <div className="text-xs text-muted-foreground italic">{FIELD_HELP[key]}</div>
-                    </div>
-                  );
-                })}
+                        </InputGroup>
+                        <div className="text-xs text-muted-foreground italic">{FIELD_HELP[key]}</div>
+                      </div>
+                    );
+                  })}
               </div>
             ))}
 

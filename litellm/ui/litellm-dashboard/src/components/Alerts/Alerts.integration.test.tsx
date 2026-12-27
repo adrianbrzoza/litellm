@@ -1,14 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import {
-  act,
-  fireEvent,
-  renderWithProviders,
-  screen,
-  testQueryClient,
-  waitFor,
-  within,
-} from "../../../tests/test-utils";
+import { act, renderWithProviders, screen, testQueryClient, waitFor, within } from "../../../tests/test-utils";
 import Alerts from "./Alerts";
 import type { SavedAlert } from "./alertPresentation";
 
@@ -419,53 +411,13 @@ describe("Alerts", () => {
     ]);
   });
 
-  it("shows the current thresholds to free admins without an edit action", async () => {
+  it("shows the current thresholds without an edit action", async () => {
     const user = userEvent.setup();
     renderWithProviders(<Alerts />);
     await user.click(await screen.findByRole("button", { name: "Manage alerts" }));
     expect(await screen.findByText("At least 3× the usual spend and $50 higher.")).toBeInTheDocument();
-    expect(screen.getByText("Editing thresholds requires Enterprise.")).toBeInTheDocument();
+    expect(screen.queryByText("Editing thresholds requires Enterprise.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit thresholds" })).not.toBeInTheDocument();
-  });
-
-  it("edits Enterprise thresholds with explicit units and saves the values", async () => {
-    monitoring.alert_limit = null;
-    monitoring.thresholds = { ...thresholds, latency: { multiplier: 1.005, minimum_increase: 500 } };
-    const user = userEvent.setup();
-    renderWithProviders(<Alerts />);
-    await user.click(await screen.findByRole("button", { name: "Manage alerts" }));
-    await user.click(await screen.findByRole("button", { name: "Edit thresholds" }));
-    const spend = screen.getByRole("group", { name: "Spend" });
-    const multiplier = within(spend).getByRole("spinbutton", { name: "Times the usual value" });
-    fireEvent.change(multiplier, { target: { value: "1" } });
-    await user.click(screen.getByRole("button", { name: "Save thresholds" }));
-    expect(multiplier).toBeInvalid();
-    expect(calls.filter((call) => call.method === "PATCH")).toEqual([]);
-    fireEvent.change(multiplier, {
-      target: { value: "4" },
-    });
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Minimum increase ($)" }), { target: { value: "75" } });
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Minimum increase (percentage points)" }), {
-      target: { value: "3.5" },
-    });
-    await user.click(screen.getByRole("button", { name: "Save thresholds" }));
-    expect(await screen.findByText("Thresholds saved.")).toBeInTheDocument();
-    expect(screen.getByText("At least 4× the usual spend and $75 higher.")).toBeInTheDocument();
-    expect(screen.getByText("At least 3× the usual error rate and 3.5 percentage points higher.")).toBeInTheDocument();
-    expect(calls.find((call) => call.method === "PATCH")).toMatchObject({
-      path: "/alerts/monitoring",
-      body: {
-        thresholds: {
-          ...thresholds,
-          spend: { multiplier: 4, minimum_increase: 75 },
-          latency: { multiplier: 1.005, minimum_increase: 500 },
-          reliability: { multiplier: 3, minimum_increase: 0.035 },
-        },
-      },
-    });
-    await user.click(screen.getByRole("button", { name: "Edit thresholds" }));
-    expect(screen.getByRole("spinbutton", { name: "Minimum increase ($)" })).toHaveValue(75);
-    expect(screen.getByRole("spinbutton", { name: "Minimum increase (percentage points)" })).toHaveValue(3.5);
   });
 
   it("shows free thresholds without editing and hides bulk actions for viewers", async () => {
@@ -514,13 +466,9 @@ describe("Alerts", () => {
   it("keeps notification opt-in separate from the model deprecation toggle", async () => {
     const user = userEvent.setup();
     renderWithProviders(<Alerts />);
-    expect(
-      await screen.findByText(
-        "Model deprecation alerts are unlimited. Performance monitoring includes 5 free alerts, then requires Enterprise.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/requires Enterprise/)).not.toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Manage alerts" }));
+    await user.click(await screen.findByRole("button", { name: "Manage alerts" }));
     const toggle = await screen.findByRole("switch", { name: "Model deprecations" });
     expect(toggle).toBeChecked();
     await user.click(toggle);
@@ -560,10 +508,7 @@ describe("Alerts", () => {
     expect(
       await screen.findByText("You’ve used all 5 free alerts. New performance alerts are paused."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Upgrade to Enterprise" })).toHaveAttribute(
-      "href",
-      "https://www.litellm.ai/enterprise",
-    );
+    expect(screen.queryByRole("link", { name: "Upgrade to Enterprise" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Performance monitoring" }));
     expect(await screen.findByText("Off. Saved alerts remain available.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Upgrade to Enterprise" })).not.toBeInTheDocument();
@@ -603,7 +548,7 @@ describe("Alerts", () => {
     monitoring.alerts_used = 5;
     renderWithProviders(<Alerts />);
     await userEvent.click(await screen.findByRole("button", { name: "Manage alerts" }));
-    expect(await screen.findByText("On with Enterprise.")).toBeInTheDocument();
+    expect(await screen.findByText("On.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Upgrade to Enterprise" })).not.toBeInTheDocument();
   });
 
@@ -614,7 +559,6 @@ describe("Alerts", () => {
     renderWithProviders(<Alerts />);
     await userEvent.click(await screen.findByRole("button", { name: "Manage alerts" }));
     expect(await screen.findByText("Disabled in proxy settings.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Upgrade to Enterprise" })).not.toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Performance monitoring" })).toHaveAttribute("aria-disabled", "true");
   });
 

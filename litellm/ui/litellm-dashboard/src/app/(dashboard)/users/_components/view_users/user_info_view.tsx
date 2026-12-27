@@ -46,7 +46,6 @@ import { toast } from "@/lib/toast";
 import { addTeamToMember, emptyAddTeam } from "./add_team_form/mapper";
 import { addTeamSchema } from "./add_team_form/schema";
 import { UserBudgetDetails } from "./UserBudgetDetails";
-import { UserRolesSection } from "./UserRolesSection";
 import DeleteResourceModal from "@/components/common_components/DeleteResourceModal";
 import useAuthorized from "@/app/(dashboard)/hooks/useAuthorized";
 import MCPServerPermissions from "@/components/permissions/MCPServerPermissions";
@@ -122,7 +121,7 @@ export default function UserInfoView({
 }: UserInfoViewProps) {
   const { t, i18n: locale } = useTranslation();
   const controlPlane = useControlPlane();
-  const { premiumUser, userId: signedInUserId } = useAuthorized();
+  const { userId: signedInUserId } = useAuthorized();
   const canViewAutoRouterUsage = hasProxyWideSpendView(userRole);
   const canViewUserUsage = canViewAutoRouterUsage || (Boolean(userId.trim()) && userId === signedInUserId);
   const activityDateRange = useActivityDateRange();
@@ -630,8 +629,6 @@ export default function UserInfoView({
                 )}
               </div>
             </Card>
-
-            <UserRolesSection userId={userId} />
           </div>
         </TabsContent>
 
@@ -657,7 +654,6 @@ export default function UserInfoView({
                 userModels={userModels}
                 possibleUIRoles={possibleUIRoles}
                 objectPermission={userData.object_permission}
-                premiumUser={premiumUser === true}
               />
             ) : (
               <div className="space-y-4">

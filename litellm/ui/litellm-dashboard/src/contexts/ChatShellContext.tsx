@@ -11,7 +11,6 @@ interface ChatShellContextValue {
   userEmail: string;
   userAlias?: string | null;
   userRole: string;
-  premiumUser: boolean;
   selectedMCPServers: string[];
   setSelectedMCPServers: React.Dispatch<React.SetStateAction<string[]>>;
   conversations: Conversation[];
@@ -43,7 +42,6 @@ interface ChatShellProviderProps {
   userEmail: string;
   userAlias?: string | null;
   userRole: string;
-  premiumUser: boolean;
   children: React.ReactNode;
 }
 
@@ -53,7 +51,6 @@ export function ChatShellProvider({
   userEmail,
   userAlias,
   userRole,
-  premiumUser,
   children,
 }: ChatShellProviderProps) {
   const [urlConversationId] = useQueryState("id");
@@ -81,7 +78,6 @@ export function ChatShellProvider({
         userEmail,
         userAlias,
         userRole,
-        premiumUser,
         selectedMCPServers,
         setSelectedMCPServers,
         conversations,

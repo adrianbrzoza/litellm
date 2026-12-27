@@ -111,10 +111,6 @@ vi.mock("@/components/navbar", () => ({ default: stub("navbar") }));
 vi.mock("@/app/(dashboard)/home/_components/HomePage", () => ({ default: stub("home-page") }));
 vi.mock("@/components/templates/model_dashboard", () => ({ default: stub("model-dashboard") }));
 vi.mock("@/components/teams", () => ({ default: stub("teams") }));
-vi.mock("@/app/(dashboard)/organizations/_components/organizations", () => ({
-  default: stub("organizations"),
-  fetchOrganizations: vi.fn(), // consumed in effects
-}));
 vi.mock("@/components/admins", () => ({ default: stub("admin-panel") }));
 vi.mock("@/components/settings", () => ({ default: stub("settings") }));
 vi.mock("@/app/(dashboard)/router-settings/_components/general_settings", () => ({

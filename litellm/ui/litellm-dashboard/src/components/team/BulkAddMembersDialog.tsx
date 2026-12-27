@@ -223,7 +223,6 @@ export default function BulkAddMembersDialog({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="user">{roleLabels.user}</SelectItem>
-                      <SelectItem value="admin">{roleLabels.admin}</SelectItem>
                     </SelectContent>
                   </Select>
                 </Field>

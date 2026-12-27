@@ -7543,7 +7543,7 @@
       "title": "Performance monitoring",
       "loading": "Loading monitoring settings…",
       "allowance": "{{used}} of {{limit}} free alerts generated.",
-      "enterprise": "On with Enterprise.",
+      "enterprise": "On.",
       "off": "Off. Saved alerts remain available.",
       "exhausted": "You’ve used all 5 free alerts. New performance alerts are paused.",
       "disabledByConfig": "Disabled in proxy settings.",

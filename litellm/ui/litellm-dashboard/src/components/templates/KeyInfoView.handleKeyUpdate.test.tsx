@@ -94,13 +94,6 @@ vi.mock("@heroicons/react/outline", async () => {
 });
 
 // Heavy children -> async factories & local React
-vi.mock("../organisms/RegenerateKeyModal", () => {
-  function RegenerateKeyModal() {
-    return null;
-  }
-  (RegenerateKeyModal as any).displayName = "RegenerateKeyModal";
-  return { RegenerateKeyModal };
-});
 vi.mock("../object_permissions_view", () => {
   function ObjectPermissionsView() {
     return null;
@@ -304,7 +297,7 @@ describe("KeyInfoView handleKeyUpdate guardrails guard", () => {
     expect(sentPayload.key).toBe("tok_123");
   });
 
-  it("should preserve guardrails & prompts for non-premium users with write access role (e.g. Admin)", async () => {
+  it("should drop guardrails & prompts for non-premium users with write access role (e.g. Admin)", async () => {
     renderView(false); // premiumUser = false, userRole = "Admin"
 
     fireEvent.click(screen.getByText("Settings"));
@@ -322,13 +315,13 @@ describe("KeyInfoView handleKeyUpdate guardrails guard", () => {
 
     const [, sentPayload] = keyUpdateCallMock.mock.calls[0];
 
-    expect(sentPayload.guardrails).toEqual(["gr-1"]);
-    expect(sentPayload.prompts).toEqual(["fast"]);
-    expect(sentPayload.metadata?.guardrails).toEqual(["gr-1"]);
+    expect("guardrails" in sentPayload).toBe(false);
+    expect("prompts" in sentPayload).toBe(false);
+    expect(sentPayload.metadata?.guardrails).toBeUndefined();
     expect(sentPayload.key).toBe("tok_123");
   });
 
-  it("should preserve guardrails & prompts for premium users and includes metadata.guardrails", async () => {
+  it("should drop guardrails & prompts for premium users too", async () => {
     renderView(true); // premiumUser = true
 
     fireEvent.click(screen.getByText("Settings"));
@@ -346,9 +339,9 @@ describe("KeyInfoView handleKeyUpdate guardrails guard", () => {
 
     const [, sentPayload] = keyUpdateCallMock.mock.calls[0];
 
-    expect(sentPayload.guardrails).toEqual(["gr-1"]);
-    expect(sentPayload.prompts).toEqual(["fast"]);
-    expect(sentPayload.metadata?.guardrails).toEqual(["gr-1"]);
+    expect("guardrails" in sentPayload).toBe(false);
+    expect("prompts" in sentPayload).toBe(false);
+    expect(sentPayload.metadata?.guardrails).toBeUndefined();
     expect(sentPayload.key).toBe("tok_123");
   });
 });
@@ -747,7 +740,6 @@ describe("KeyInfoView handleKeyUpdate max_budget_alert_emails", () => {
       cost_center: "ops",
       nested: { owner: "platform" },
       tags: ["prod"],
-      guardrails: ["gr-1"],
       logging: [{ callback_name: "langfuse" }],
       litellm_disabled_callbacks: ["langsmith"],
       max_budget_alert_emails: { "80": ["shared-mailbox@example.com", "finance-dl@example.com"], "50": [] },

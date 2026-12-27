@@ -60,7 +60,6 @@ import { ModelCustomMetadata } from "./ModelCustomMetadata";
 interface ModelHubTableProps {
   accessToken: string | null;
   publicPage: boolean;
-  premiumUser: boolean;
   userRole: string | null;
   canOpenPlayground: boolean;
   canAddModels: boolean;
@@ -108,7 +107,6 @@ function HubEmptyState({ title, body }: { title: string; body: string }) {
 const ModelHubTable: React.FC<ModelHubTableProps> = ({
   accessToken,
   publicPage,
-  premiumUser,
   userRole,
   canOpenPlayground,
   canAddModels,

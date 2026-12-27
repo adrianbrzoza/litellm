@@ -38,25 +38,13 @@ describe("Customer Management limits", () => {
     await act(async () => {
       await testQueryClient.ensureQueryData({ queryKey: ["get", "/management/v1/customer_portal/limits", {}] });
     });
-    if (limitsApply) {
-      expect(await screen.findByText(/Free tier: up to 5 customers/)).toHaveTextContent(
-        "Free tier: up to 5 customers, 5 teams per customer, 5 members per team. LiteLLM Enterprise removes these limits.",
-      );
-      expect(screen.getByRole("link", { name: "Enterprise" })).toHaveAttribute(
-        "href",
-        "https://www.litellm.ai/enterprise",
-      );
-    } else {
-      expect(screen.queryByText(/Free tier:/)).not.toBeInTheDocument();
-    }
+    expect(screen.queryByText(/Free tier:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Enterprise" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Upgrade to Enterprise" })).not.toBeInTheDocument();
     if (limitsApply && reached) {
       expect(await screen.findByRole("alert")).toHaveTextContent("Customer Management free tier limit reached");
       expect(screen.getByRole("alert")).toHaveTextContent(
         "Requests from new customers or members still go through but are not tracked",
-      );
-      expect(screen.getByRole("link", { name: "Upgrade to Enterprise" })).toHaveAttribute(
-        "href",
-        "https://www.litellm.ai/enterprise",
       );
     } else {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();

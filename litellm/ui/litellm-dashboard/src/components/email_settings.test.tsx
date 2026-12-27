@@ -41,7 +41,7 @@ describe("EmailSettings", () => {
   });
 
   it("renders the heading and the docs link", () => {
-    renderWithProviders(<EmailSettings accessToken="sk-test" premiumUser alerts={alerts} />);
+    renderWithProviders(<EmailSettings accessToken="sk-test" alerts={alerts} />);
 
     expect(screen.getByText("Email Server Settings")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /LiteLLM Docs: email alerts/ })).toHaveAttribute(
@@ -51,7 +51,7 @@ describe("EmailSettings", () => {
   });
 
   it("renders one named input per email variable and none for other alert types", () => {
-    renderWithProviders(<EmailSettings accessToken="sk-test" premiumUser alerts={alerts} />);
+    renderWithProviders(<EmailSettings accessToken="sk-test" alerts={alerts} />);
 
     expect(inputNamed("SMTP_HOST")).toHaveValue("smtp.example.com");
     expect(inputNamed("SMTP_PORT")).toHaveValue("587");
@@ -59,8 +59,15 @@ describe("EmailSettings", () => {
     expect(document.querySelector('input[name="SLACK_WEBHOOK_URL"]')).toBeNull();
   });
 
+  it("omits the premium-only email fields", () => {
+    renderWithProviders(<EmailSettings accessToken="sk-test" alerts={alerts} />);
+
+    expect(inputNamed("SMTP_HOST")).toBeEnabled();
+    expect(document.querySelector('input[name="EMAIL_LOGO_URL"]')).toBeNull();
+  });
+
   it("labels each variable and shows its help text", () => {
-    renderWithProviders(<EmailSettings accessToken="sk-test" premiumUser alerts={alerts} />);
+    renderWithProviders(<EmailSettings accessToken="sk-test" alerts={alerts} />);
 
     expect(screen.getByText("SMTP_HOST")).toBeInTheDocument();
     expect(screen.getByText(/Enter the SMTP host address/)).toBeInTheDocument();
@@ -69,7 +76,7 @@ describe("EmailSettings", () => {
 
   it("submits only the fields the admin actually edited", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<EmailSettings accessToken="sk-test" premiumUser alerts={alerts} />);
+    renderWithProviders(<EmailSettings accessToken="sk-test" alerts={alerts} />);
 
     await user.clear(inputNamed("SMTP_HOST"));
     fireEvent.change(inputNamed("SMTP_HOST"), { target: { value: "smtp.changed.com" } });
@@ -85,7 +92,7 @@ describe("EmailSettings", () => {
 
   it("does not resubmit an untouched masked value", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<EmailSettings accessToken="sk-test" premiumUser alerts={alerts} />);
+    renderWithProviders(<EmailSettings accessToken="sk-test" alerts={alerts} />);
 
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
@@ -97,22 +104,9 @@ describe("EmailSettings", () => {
     });
   });
 
-  it("disables the premium-only fields for non-premium users", () => {
-    renderWithProviders(<EmailSettings accessToken="sk-test" premiumUser={false} alerts={alerts} />);
-
-    expect(inputNamed("EMAIL_LOGO_URL")).toBeDisabled();
-    expect(inputNamed("SMTP_HOST")).toBeEnabled();
-  });
-
-  it("leaves the premium-only fields editable for premium users", () => {
-    renderWithProviders(<EmailSettings accessToken="sk-test" premiumUser alerts={alerts} />);
-
-    expect(inputNamed("EMAIL_LOGO_URL")).toBeEnabled();
-  });
-
   it("triggers a live email health check", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<EmailSettings accessToken="sk-test" premiumUser alerts={alerts} />);
+    renderWithProviders(<EmailSettings accessToken="sk-test" alerts={alerts} />);
 
     await user.click(screen.getByRole("button", { name: "Test Email Alerts" }));
 
@@ -122,14 +116,14 @@ describe("EmailSettings", () => {
   });
 
   it("renders the email event settings section", () => {
-    renderWithProviders(<EmailSettings accessToken="sk-test" premiumUser alerts={alerts} />);
+    renderWithProviders(<EmailSettings accessToken="sk-test" alerts={alerts} />);
 
     expect(screen.getByText("email event settings")).toBeInTheDocument();
   });
 
   it("toggles credential visibility when eye icon is clicked", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<EmailSettings accessToken="sk-test" premiumUser alerts={alerts} />);
+    renderWithProviders(<EmailSettings accessToken="sk-test" alerts={alerts} />);
 
     const passwordInput = inputNamed("SMTP_PASSWORD");
     expect(passwordInput).toHaveAttribute("type", "password");

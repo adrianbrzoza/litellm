@@ -14,13 +14,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { UiLoadingSpinner } from "@/components/ui/ui-loading-spinner";
 import { UtcDateTimeInput } from "@/components/shared/form/UtcDateTimeInput";
-import { ModelMaxBudgetEditor } from "../key_team_helpers/ModelMaxBudgetEditor";
 import { useZodForm } from "@/lib/forms/useZodForm";
 import {
   buildMemberFormData,
   buildMemberFormValues,
   emptyMemberFormValues,
-  isModelMaxBudget,
   TEMP_BUDGET_PAIR_MESSAGE_KEY,
   tempBudgetPairError,
   type MemberAdditionalField,
@@ -187,16 +185,6 @@ const MemberModal = <T extends BaseMember>({
                 id={id}
                 value={typeof value === "string" ? value : null}
                 onChange={(next) => onChange(mode === "add" ? next ?? undefined : next)}
-              />
-            );
-          case "model-max-budget":
-            return (
-              <ModelMaxBudgetEditor
-                key={`${visible}-${initialData?.user_id ?? initialData?.user_email ?? ""}`}
-                value={isModelMaxBudget(value) ? value : {}}
-                onChange={onChange}
-                availableModels={field.availableModels ?? []}
-                premiumUser={field.premiumUser ?? false}
               />
             );
           case "utc-datetime":

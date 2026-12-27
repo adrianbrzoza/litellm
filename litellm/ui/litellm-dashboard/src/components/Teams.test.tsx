@@ -7,8 +7,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useTeamMetadataSchema } from "@/app/(dashboard)/hooks/teams/useTeamMetadataSchema";
 import { toast } from "@/lib/toast";
 import { fetchAvailableModelsForTeamOrKey } from "./key_team_helpers/fetch_available_models_team_key";
-import { MODEL_MAX_BUDGET_PREMIUM_HINT } from "./key_team_helpers/ModelMaxBudgetEditor";
-import i18n from "@/i18n/i18n";
 import {
   fetchMCPAccessGroups,
   getDefaultTeamSettings,
@@ -459,28 +457,6 @@ describe("Teams - helper functions", () => {
   });
 });
 
-describe("Teams - premium props", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockTeamInfoView.mockClear();
-    vi.mocked(fetchAvailableModelsForTeamOrKey).mockResolvedValue([]);
-    vi.mocked(fetchMCPAccessGroups).mockResolvedValue([]);
-    vi.mocked(getGuardrailsList).mockResolvedValue({ guardrails: [] });
-    mockUseOrganizations.mockReturnValue({ data: [] });
-  });
-
-  it("passes premiumUser flag to TeamInfoView when a team is opened", async () => {
-    const premiumTeam = { ...baseTableTeam, team_id: "team-123456789", team_alias: "Premium Team" };
-    renderWithQueryClient(<Teams accessToken="test-token" userID="user-123" userRole="Admin" premiumUser={true} />);
-
-    await waitFor(() => expect(mockTeamsTableProps).not.toBeNull());
-    act(() => mockTeamsTableProps.onSelectTeam(premiumTeam));
-
-    await waitFor(() => expect(mockTeamInfoView).toHaveBeenCalled());
-    expect(mockTeamInfoView).toHaveBeenLastCalledWith(expect.objectContaining({ premiumUser: true }));
-  });
-});
-
 describe("Teams - team detail deep link (?team=)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -564,7 +540,6 @@ describe("Teams - Create Team actions", () => {
     await screen.findByLabelText(/team name/i);
     fireEvent.click(screen.getByText("Additional Settings"));
 
-    expect(screen.getByRole("switch", { name: /Disable Global Guardrails/i })).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /Require Trace ID/i })).not.toBeInTheDocument();
   });
 });
@@ -1092,53 +1067,6 @@ describe("Teams - LIT-2530 organization stays optional for proxy admin with a si
   });
 });
 
-describe("Teams - policies field is gated on the viewPolicies capability", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockTeamInfoView.mockClear();
-    vi.mocked(fetchAvailableModelsForTeamOrKey).mockResolvedValue(["gpt-4"]);
-    vi.mocked(fetchMCPAccessGroups).mockResolvedValue([]);
-    vi.mocked(getGuardrailsList).mockResolvedValue({ guardrails: [] });
-    vi.mocked(getPoliciesList).mockResolvedValue({ policies: [] });
-    mockUseOrganizations.mockReturnValue({ data: null });
-  });
-
-  const openAdditionalSettings = async () => {
-    renderWithQueryClient(<Teams accessToken="test-token" userID="user-123" userRole="Admin" />);
-
-    act(() => {
-      fireEvent.click(screen.getAllByRole("button", { name: /create team/i })[0]);
-    });
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/team name/i)).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByText("Additional Settings"));
-
-    await waitFor(() => {
-      expect(screen.getByTestId("access-group-selector")).toBeInTheDocument();
-    });
-  };
-
-  it("should render the policies field and load it when the capability is present", async () => {
-    await openAdditionalSettings();
-
-    expect(can).toHaveBeenCalledWith("viewPolicies");
-    expect(getPoliciesList).toHaveBeenCalledWith("test-token");
-    expect(screen.getByText("Policies")).toBeInTheDocument();
-  });
-
-  it("should omit the policies field and skip the admin-only list without the capability", async () => {
-    can.mockReturnValue(false);
-
-    await openAdditionalSettings();
-
-    expect(getPoliciesList).not.toHaveBeenCalled();
-    expect(screen.queryByText("Policies")).not.toBeInTheDocument();
-  });
-});
-
 describe("Teams - which fields reach the create payload depends on the open sections", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1350,13 +1278,13 @@ describe("Teams - the exact bytes the create call sends", () => {
       team_member_key_duration: undefined,
       team_member_rpm_limit: undefined,
       team_member_tpm_limit: undefined,
-      secret_manager_settings: undefined,
+      policies: undefined,
       guardrails: undefined,
       disable_global_guardrails: undefined,
-      policies: undefined,
+      secret_manager_settings: undefined,
+      allowed_passthrough_routes: undefined,
       access_group_ids: undefined,
       allowed_vector_store_ids: undefined,
-      allowed_passthrough_routes: undefined,
       allowed_mcp_servers_and_groups: undefined,
       mcp_tool_permissions: {},
       allowed_agents_and_groups: undefined,
@@ -1428,10 +1356,6 @@ describe("Teams - the exact bytes the create call sends", () => {
     fireEvent.change(screen.getByLabelText(/Team Member Key Duration/), { target: { value: "30d" } });
     fireEvent.change(screen.getByLabelText("Team Member RPM Limit"), { target: { value: "7" } });
     fireEvent.change(screen.getByLabelText("Team Member TPM Limit"), { target: { value: "8" } });
-    fireEvent.change(screen.getByLabelText("Secret Manager Settings"), {
-      target: { value: '{"namespace":"admin"}' },
-    });
-
     const payload = await submit();
 
     expect(payload.max_budget).toBe("150.75");
@@ -1442,45 +1366,7 @@ describe("Teams - the exact bytes the create call sends", () => {
     expect(payload.team_member_key_duration).toBe("30d");
     expect(payload.team_member_rpm_limit).toBe("7");
     expect(payload.team_member_tpm_limit).toBe("8");
-    expect(payload.secret_manager_settings).toStrictEqual({ namespace: "admin" });
-  });
-
-  it("blocks the create on an invalid secret manager config, with the rule message suppressed by help", async () => {
-    await openCreateModal();
-    await openSection("Additional Settings", /Team Member Key Duration/);
-
-    fireEvent.change(screen.getByLabelText("Secret Manager Settings"), { target: { value: "   " } });
-
-    const buttons = screen.getAllByRole("button", { name: /create team/i });
-    fireEvent.click(buttons[buttons.length - 1]);
-
-    await waitFor(() => {
-      expect(screen.getByLabelText("Secret Manager Settings")).toHaveAttribute("aria-invalid", "true");
-    });
-    expect(teamCreateCall).not.toHaveBeenCalled();
-    expect(screen.queryByText("Please enter valid JSON")).not.toBeInTheDocument();
-  });
-
-  it("turns the disable-global-guardrails switch into a boolean for a premium user", async () => {
-    await openCreateModal({ premiumUser: true });
-    await openSection("Additional Settings", /Team Member Key Duration/);
-
-    fireEvent.click(screen.getByRole("switch", { name: /Disable Global Guardrails/i }));
-
-    const payload = await submit();
-
-    expect(payload.disable_global_guardrails).toBe(true);
-  });
-
-  it("leaves the disable-global-guardrails switch inert for a non-premium user", async () => {
-    await openCreateModal();
-    await openSection("Additional Settings", /Team Member Key Duration/);
-
-    fireEvent.click(screen.getByRole("switch", { name: /Disable Global Guardrails/i }));
-
-    const payload = await submit();
-
-    expect(payload.disable_global_guardrails).toBeUndefined();
+    expect(wireBody(payload)).not.toHaveProperty("secret_manager_settings");
   });
 
   it.each([
@@ -1521,6 +1407,7 @@ describe("Teams - the exact bytes the create call sends", () => {
       team_member_key_duration: undefined,
       team_member_rpm_limit: undefined,
       team_member_tpm_limit: undefined,
+      policies: undefined,
       secret_manager_settings: undefined,
       guardrails: undefined,
       disable_global_guardrails: undefined,
@@ -1544,36 +1431,6 @@ describe("Teams - the exact bytes the create call sends", () => {
 
     expect(await screen.findByText("Please input a team name")).toBeInTheDocument();
     expect(teamCreateCall).not.toHaveBeenCalled();
-  });
-
-  it("locks the per-model budget editor and says why when the proxy has no enterprise license", async () => {
-    await openCreateModal({ premiumUser: false });
-
-    expect(screen.getByRole("button", { name: /Add Model Budget/i })).toBeDisabled();
-    expect(screen.getByText(i18n.t(MODEL_MAX_BUDGET_PREMIUM_HINT))).toBeInTheDocument();
-  });
-
-  it("sends the per-model budget a licensed operator fills in, keyed by model", async () => {
-    const user = userEvent.setup({ delay: null });
-    await openCreateModal({ premiumUser: true });
-
-    await user.click(screen.getByRole("button", { name: /Add Model Budget/i }));
-    await chooseSelectOption(user, screen.getByPlaceholderText("Select model"), "gpt-4");
-    fireEvent.change(screen.getByPlaceholderText("Max Budget"), { target: { value: "3" } });
-
-    const payload = await submit();
-
-    expect(payload.model_max_budget).toStrictEqual({ "gpt-4": { budget_limit: 3, time_period: "30d" } });
-  });
-
-  it("leaves model_max_budget out when a started row is removed again", async () => {
-    const user = userEvent.setup({ delay: null });
-    await openCreateModal({ premiumUser: true });
-
-    await user.click(screen.getByRole("button", { name: /Add Model Budget/i }));
-    await user.click(screen.getByRole("button", { name: "Remove model budget" }));
-
-    expect(wireBody(await submit())).not.toHaveProperty("model_max_budget");
   });
 
   it("sends budget_limits when a budget window is configured in Create Team", async () => {
@@ -1797,84 +1654,5 @@ describe("Teams - the create form keeps the organization and models picks while 
     await openCreateModal();
     expect(orgField()).toHaveValue("");
     expect(modelsField()).toHaveValue("");
-  });
-});
-
-describe("Teams - disable_global_guardrails switch gating", () => {
-  const openCreateModal = async () => {
-    act(() => {
-      fireEvent.click(screen.getAllByRole("button", { name: /create team/i })[0]);
-    });
-    await screen.findByLabelText(/team name/i);
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockTeamInfoView.mockClear();
-    vi.mocked(fetchAvailableModelsForTeamOrKey).mockResolvedValue(["gpt-4"]);
-    vi.mocked(fetchMCPAccessGroups).mockResolvedValue([]);
-    vi.mocked(getGuardrailsList).mockResolvedValue({ guardrails: [] });
-    vi.mocked(getDefaultTeamSettings).mockResolvedValue({ values: {} });
-    mockUseOrganizations.mockReturnValue({ data: null });
-  });
-
-  it("hides the Disable Global Guardrails switch from a non-admin", async () => {
-    mockUseOrganizations.mockReturnValue({
-      data: [
-        {
-          organization_id: "org-1",
-          organization_alias: "Org 1",
-          models: [],
-          members: [{ user_id: "user-123", user_role: "org_admin" }],
-        },
-      ],
-    });
-    renderWithQueryClient(<Teams accessToken="test-token" userID="user-123" userRole="Internal User" />);
-    await openCreateModal();
-
-    fireEvent.click(screen.getByText("Additional Settings"));
-
-    expect(screen.queryByRole("switch", { name: /Disable Global Guardrails/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("switch", { name: /Require Trace ID/i })).not.toBeInTheDocument();
-  });
-
-  it("shows the Disable Global Guardrails switch to a proxy admin", async () => {
-    renderWithQueryClient(<Teams accessToken="test-token" userID="user-123" userRole="Admin" />);
-    await openCreateModal();
-
-    fireEvent.click(screen.getByText("Additional Settings"));
-
-    expect(await screen.findByRole("switch", { name: /Disable Global Guardrails/i })).toBeInTheDocument();
-  });
-
-  it("sends require_trace_id when a proxy admin enables it during team creation", async () => {
-    const createdTeamResponse = {
-      team_id: "new-team-1",
-      team_alias: "Trace Required",
-      models: [],
-      organization_id: null,
-      keys: [],
-      members_with_roles: [],
-      spend: 0,
-    };
-    vi.mocked(teamCreateCall).mockResolvedValue(createdTeamResponse);
-    renderWithQueryClient(<Teams accessToken="test-token" userID="user-123" userRole="Admin" />);
-    await openCreateModal();
-
-    fireEvent.change(screen.getByLabelText(/team name/i), { target: { value: "Trace Required" } });
-    fireEvent.click(screen.getByText("Additional Settings"));
-    fireEvent.click(await screen.findByRole("switch", { name: /Require Trace ID/i }));
-    const submitButtons = screen.getAllByRole("button", { name: /create team/i });
-    fireEvent.click(submitButtons[submitButtons.length - 1]);
-
-    await waitFor(() => {
-      expect(teamCreateCall).toHaveBeenCalledWith(
-        "test-token",
-        expect.objectContaining({
-          team_alias: "Trace Required",
-          require_trace_id: true,
-        }),
-      );
-    });
   });
 });

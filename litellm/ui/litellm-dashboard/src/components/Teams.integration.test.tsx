@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, testQueryClient } from "../../tests/test-utils";
 import Teams from "./Teams";
@@ -94,39 +93,5 @@ describe("Teams creation integration", () => {
     const request = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes("/team/new"));
     const payload = JSON.parse(String(request?.[1]?.body)) as { metadata: Record<string, unknown> };
     expect(payload.metadata.store_prompts_in_spend_logs).toBe(false);
-  });
-
-  it("sends a configured default member per-model budget", async () => {
-    const user = userEvent.setup({ delay: null });
-    renderWithProviders(<Teams accessToken="sk-session-test" userID="test-admin" userRole="Admin" premiumUser />);
-
-    await user.click(screen.getAllByRole("button", { name: /create team/i })[0]);
-    await screen.findByLabelText(/team name/i);
-    await user.click(screen.getByText("Additional Settings"));
-    await screen.findByText(/Team Member Key Duration/);
-
-    const addBudgetButtons = screen.getAllByRole("button", { name: /Add Model Budget/i });
-    await user.click(addBudgetButtons[1]);
-    const modelSelectors = screen.getAllByPlaceholderText("Select model");
-    await user.click(modelSelectors[0]);
-    await user.click(await screen.findByRole("option", { name: "gpt-4" }));
-    fireEvent.change(screen.getAllByPlaceholderText("Max Budget")[0], { target: { value: "4" } });
-    await user.click(screen.getByText("Additional Settings"));
-
-    fireEvent.change(screen.getByLabelText(/team name/i), { target: { value: "Budget Team" } });
-    await user.click(screen.getAllByRole("button", { name: /create team/i }).at(-1)!);
-    await waitFor(() => {
-      expect(vi.mocked(fetch)).toHaveBeenCalled();
-    });
-
-    const createRequest = vi.mocked(fetch).mock.calls.find(([input]) => String(input).includes("/team/new"));
-    expect(createRequest).toBeDefined();
-    const payload = JSON.parse(String(createRequest?.[1]?.body)) as Record<string, unknown>;
-    expect(payload.team_member_model_max_budget).toStrictEqual({
-      "gpt-4": { budget_limit: 4, time_period: "30d" },
-    });
-    expect(JSON.parse(JSON.stringify(payload)).team_member_model_max_budget).toStrictEqual({
-      "gpt-4": { budget_limit: 4, time_period: "30d" },
-    });
   });
 });

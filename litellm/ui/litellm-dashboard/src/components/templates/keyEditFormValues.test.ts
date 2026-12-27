@@ -6,7 +6,7 @@ const parse = (values: Record<string, unknown>) => keyEditFormSchema.safeParse(v
 
 it("loads the stored IP allowlist and clears it only when edited", () => {
   const values = toKeyEditFormValues({ allowed_ips: ["192.0.2.1", "2001:db8::/32"] } as KeyResponse);
-  const gates = { canViewPolicies: true, canViewPrompts: true };
+  const gates = {};
   expect(values.allowed_ips).toBe("192.0.2.1, 2001:db8::/32");
   expect(toSubmittedValues(values, gates)).not.toHaveProperty("allowed_ips");
   expect(toSubmittedValues({ ...values, allowed_ips: "" }, { ...gates, allowedIpsChanged: true })).toHaveProperty(
@@ -23,17 +23,29 @@ describe("tpd_limit round trip", () => {
   });
 
   it("submits tpd_limit next to the minute limits", () => {
-    const submitted = toSubmittedValues(toKeyEditFormValues(keyData), { canViewPolicies: true, canViewPrompts: true });
+    const submitted = toSubmittedValues(toKeyEditFormValues(keyData), {});
     expect(submitted).toMatchObject({ rpm_limit: 5, tpd_limit: 250000 });
   });
 
   it("submits null when the operator cleared tpd_limit", () => {
-    const submitted = toSubmittedValues(
-      { ...toKeyEditFormValues(keyData), tpd_limit: null },
-      { canViewPolicies: true, canViewPrompts: true },
-    );
+    const submitted = toSubmittedValues({ ...toKeyEditFormValues(keyData), tpd_limit: null }, {});
     expect(submitted.tpd_limit).toBeNull();
   });
+});
+
+it("omits paid-only fields from the submitted payload", () => {
+  const values = toKeyEditFormValues({ guardrails: ["g"], prompts: ["p"], policies: ["pol"] } as KeyResponse);
+  const submitted = toSubmittedValues(values, {});
+  for (const field of [
+    "guardrails",
+    "disable_global_guardrails",
+    "policies",
+    "prompts",
+    "allowed_passthrough_routes",
+    "logging_settings",
+  ]) {
+    expect(submitted).not.toHaveProperty(field);
+  }
 });
 
 describe("keyEditFormSchema", () => {
@@ -66,8 +78,7 @@ describe("keyEditFormSchema", () => {
 });
 
 describe("duration submission", () => {
-  const submit = (duration: string | null) =>
-    toSubmittedValues({ duration }, { canViewPolicies: false, canViewPrompts: false });
+  const submit = (duration: string | null) => toSubmittedValues({ duration }, {});
 
   it.each(["", "  "])("omits a blank duration value %j", (duration) => {
     expect(submit(duration)).not.toHaveProperty("duration");

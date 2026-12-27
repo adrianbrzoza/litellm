@@ -23,7 +23,7 @@ const GuardrailSelector: React.FC<GuardrailSelectorProps> = ({ onChange, value, 
     <div className="min-w-0">
       <MultiSelect
         disabled={disabled}
-        placeholder={disabled ? t("guardrailSelector.premiumOnly") : t("guardrailSelector.placeholder")}
+        placeholder={t("guardrailSelector.placeholder")}
         onValueChange={handleGuardrailChange}
         value={value}
         loading={loading}

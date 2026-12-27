@@ -21,7 +21,6 @@ import {
 } from "@/components/DeploymentHealth/DeploymentHealth";
 import { DeploymentHealthPanel } from "@/components/DeploymentHealth/DeploymentHealthPanel";
 import { UserBanner } from "@/components/UserBanner";
-import { LiteAdminFrame } from "@/components/liteadmin/LiteAdmin";
 import { routeSegmentForPathname, uiHref } from "@/utils/uiHref";
 import { PluginModeProvider, usePluginMode } from "@/contexts/PluginModeContext";
 import { createApiClient } from "@/lib/http/client";
@@ -33,7 +32,6 @@ import { cn } from "@/lib/cva.config";
 import { Page } from "@/components/shared/Page";
 import { CommandPaletteProvider } from "@/components/CommandPalette/CommandPaletteProvider";
 import { recordUiEvent } from "@/lib/telemetry/uiEvents";
-import TelemetryEnvBanner from "@/app/(dashboard)/telemetry/_components/TelemetryEnvBanner";
 import { GatewayLensNavigationProvider } from "@/components/lens/GatewayLensNavigation";
 import { useControlPlane } from "@/contexts/ControlPlaneContext";
 import { controlPlaneModeDestination, controlPlanePageReason, controlPlanePages } from "@/lib/controlPlaneNavigation";
@@ -286,49 +284,40 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   // sidebar owns its own scroll and the content column scrolls independently,
   // so the page can't be dragged past the end of the nav.
   return (
-    <LiteAdminFrame>
-      <SidebarProvider
-        open={!sidebarCollapsed}
-        onOpenChange={setSidebarOpen}
-        style={sidebarWidthStyle}
-        className={cn("h-screen overflow-hidden bg-background max-md:h-dvh", sidebarProviderClassName)}
-      >
-        <CloseMobileSidebarOnNavigation navigationKey={navigationKey} />
-        <AppSidebar />
-        <CommandPaletteProvider>
-          <SidebarInset className="min-w-0 overflow-hidden">
-            <DashboardHeader
-              accessToken={accessToken}
-              title={controlPlane ? nativeTitle : undefined}
-              navigationTrigger={<SidebarTrigger className="size-11 md:hidden" />}
-              deploymentHealth={!controlPlane && <DeploymentHealthIcon handle={deploymentHealthHandle} />}
-              deploymentHealthLink={!controlPlane && <DeploymentHealthLink handle={deploymentHealthHandle} />}
-            />
-            {!controlPlane && (
-              <>
-                <DeploymentHealthBanner handle={deploymentHealthHandle} />
-                <DeploymentHealthPanel handle={deploymentHealthHandle} />
-                <UserBanner accessToken={accessToken} />
-              </>
+    <SidebarProvider
+      open={!sidebarCollapsed}
+      onOpenChange={setSidebarOpen}
+      style={sidebarWidthStyle}
+      className={cn("h-screen overflow-hidden bg-background max-md:h-dvh", sidebarProviderClassName)}
+    >
+      <CloseMobileSidebarOnNavigation navigationKey={navigationKey} />
+      <AppSidebar />
+      <CommandPaletteProvider>
+        <SidebarInset className="min-w-0 overflow-hidden">
+          <DashboardHeader
+            accessToken={accessToken}
+            title={controlPlane ? nativeTitle : undefined}
+            navigationTrigger={<SidebarTrigger className="size-11 md:hidden" />}
+            deploymentHealth={!controlPlane && <DeploymentHealthIcon handle={deploymentHealthHandle} />}
+            deploymentHealthLink={!controlPlane && <DeploymentHealthLink handle={deploymentHealthHandle} />}
+          />
+          {!controlPlane && (
+            <>
+              <DeploymentHealthBanner handle={deploymentHealthHandle} />
+              <DeploymentHealthPanel handle={deploymentHealthHandle} />
+              <UserBanner accessToken={accessToken} />
+            </>
+          )}
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+            {pageFrame === undefined ? (
+              visibleContent
+            ) : (
+              <Page className={PAGE_FRAME_CLASS_NAMES[pageFrame]}>{visibleContent}</Page>
             )}
-            <div
-              className={
-                routeSegment === "aria"
-                  ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-                  : "min-h-0 min-w-0 flex-1 overflow-y-auto"
-              }
-            >
-              {!controlPlane && <TelemetryEnvBanner />}
-              {pageFrame === undefined ? (
-                visibleContent
-              ) : (
-                <Page className={PAGE_FRAME_CLASS_NAMES[pageFrame]}>{visibleContent}</Page>
-              )}
-            </div>
-          </SidebarInset>
-        </CommandPaletteProvider>
-      </SidebarProvider>
-    </LiteAdminFrame>
+          </div>
+        </SidebarInset>
+      </CommandPaletteProvider>
+    </SidebarProvider>
   );
 }
 

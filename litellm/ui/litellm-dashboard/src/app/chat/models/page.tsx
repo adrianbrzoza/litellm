@@ -6,7 +6,7 @@ import { useChatShell } from "@/contexts/ChatShellContext";
 import { isAdminRole } from "@/utils/roles";
 
 export default function ChatModelsPage() {
-  const { accessToken, userRole, premiumUser } = useChatShell();
+  const { accessToken, userRole } = useChatShell();
 
   return (
     <div className="moyai-models-page">
@@ -15,7 +15,6 @@ export default function ChatModelsPage() {
           <ModelHubTable
             accessToken={accessToken}
             publicPage={false}
-            premiumUser={premiumUser}
             userRole={userRole}
             canOpenPlayground={false}
             canAddModels={false}

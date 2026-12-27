@@ -10,7 +10,7 @@ import {
   budgetLimitsUpdate,
   hasIncompleteBudgetLimits,
 } from "@/components/key_team_helpers/budgetLimitsPayload";
-import { ModelMaxBudget, ModelMaxBudgetField } from "@/components/key_team_helpers/ModelMaxBudgetEditor";
+import type { ModelMaxBudget } from "@/components/key_team_helpers/ModelMaxBudgetEditor";
 import { modelMaxBudgetUpdate } from "@/components/key_team_helpers/modelMaxBudgetPayload";
 import { useSeededState } from "@/components/key_team_helpers/useSeededState";
 import { getModelDisplayName } from "@/components/key_team_helpers/fetch_available_models_team_key";
@@ -56,7 +56,6 @@ interface UserEditViewProps {
   possibleUIRoles: Record<string, Record<string, string>> | null;
   isBulkEdit?: boolean;
   objectPermission?: ObjectPermission | null;
-  premiumUser?: boolean;
 }
 
 const MCP_SELECTION_SHAPE = z.object({
@@ -211,7 +210,6 @@ export function UserEditView({
   possibleUIRoles,
   isBulkEdit = false,
   objectPermission,
-  premiumUser = false,
 }: UserEditViewProps) {
   const { t } = useTranslation();
   const canEditPermissions = !isBulkEdit && isProxyAdminRole(userRole || "");
@@ -220,7 +218,7 @@ export function UserEditView({
     budgetLimitsToEntries(userData.user_info?.budget_limits),
   );
   const [budgetLimitsError, setBudgetLimitsError] = useState<string | null>(null);
-  const [modelMaxBudget, setModelMaxBudget] = useSeededState<ModelMaxBudget>(
+  const [modelMaxBudget] = useSeededState<ModelMaxBudget>(
     userData.user_id,
     () => userData.user_info?.model_max_budget ?? {},
   );
@@ -499,15 +497,6 @@ export function UserEditView({
                   }
                 }}
                 t={t}
-              />
-              <ModelMaxBudgetField
-                key={userData.user_id}
-                premiumUser={premiumUser}
-                value={modelMaxBudget}
-                onChange={setModelMaxBudget}
-                availableModels={userModels}
-                usage={userData.user_info?.model_max_budget_usage}
-                hint={t("users.editView.fields.modelMaxBudgetHint")}
               />
             </>
           )}

@@ -140,16 +140,6 @@ export default function ManageAlerts({ scope, readOnly }: { scope: string; readO
                     </label>
                     <p id="performance-monitoring-status" className="text-sm text-muted-foreground" role="status">
                       {messageKey && t(messageKey, { used: data.alerts_used, limit: data.alert_limit })}
-                      {messageKey === "alerts.monitoring.exhausted" && (
-                        <a
-                          className="ml-2 text-foreground underline underline-offset-4"
-                          href="https://www.litellm.ai/enterprise"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {t("alerts.monitoring.upgrade")}
-                        </a>
-                      )}
                     </p>
                   </div>
                   <Switch
@@ -160,13 +150,7 @@ export default function ManageAlerts({ scope, readOnly }: { scope: string; readO
                     aria-describedby="performance-monitoring-status"
                   />
                 </div>
-                <AlertThresholds
-                  thresholds={data.thresholds}
-                  enterprise={data.alert_limit === null}
-                  readOnly={readOnly}
-                  pending={mutation.isPending}
-                  save={(thresholds) => mutation.mutateAsync({ thresholds })}
-                />
+                <AlertThresholds thresholds={data.thresholds} />
               </div>
             )}
             {mutation.isError && (
@@ -182,11 +166,6 @@ export default function ManageAlerts({ scope, readOnly }: { scope: string; readO
           </DialogContent>
         </Dialog>
       </PageHeaderControls>
-      {data && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t(data.alert_limit === null ? "alerts.monitoring.enterpriseNote" : "alerts.monitoring.freeNote")}
-        </p>
-      )}
     </PageHeader>
   );
 }

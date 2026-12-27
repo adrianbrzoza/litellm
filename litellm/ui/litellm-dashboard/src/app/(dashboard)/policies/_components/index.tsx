@@ -7,7 +7,7 @@ import { PageContent, PageTabs, PageTabsBar, PageTabsTrigger } from "@/component
 import { PageHeader, PageHeaderControls, PageHeaderDescription, PageHeaderTitle } from "@/components/shared/PageHeader";
 
 import { toast } from "@/lib/toast";
-import { Info, ScrollText, TriangleAlert, X } from "lucide-react";
+import { Info, ScrollText, X } from "lucide-react";
 import { isAdminRole } from "@/utils/roles";
 import PolicyTable from "./PolicyTable";
 import PolicyInfoView from "./policy_info";
@@ -582,10 +582,6 @@ const PoliciesPanel: React.FC<PoliciesPanelProps> = ({ accessToken, userRole }) 
               >
                 {t("policies.panel.aboutAttachments.learnMore")}
               </a>
-            </DismissibleAlert>
-
-            <DismissibleAlert title={t("policies.panel.enterpriseNotice.title")} icon={<TriangleAlert />}>
-              {t("policies.panel.enterpriseNotice.description")}
             </DismissibleAlert>
 
             <div className="mb-4 flex items-center justify-between">

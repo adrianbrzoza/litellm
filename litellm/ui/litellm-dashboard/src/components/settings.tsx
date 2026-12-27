@@ -60,7 +60,6 @@ interface SettingsPageProps {
   accessToken: string | null;
   userRole: string | null;
   userID: string | null;
-  premiumUser: boolean;
 }
 
 const SETTINGS_TABS = [
@@ -331,7 +330,7 @@ const requiredCallbackFields = (params: string[], config: CallbackConfigOption |
     }),
   );
 
-const Settings: React.FC<SettingsPageProps> = ({ accessToken, userRole, userID, premiumUser }) => {
+const Settings: React.FC<SettingsPageProps> = ({ accessToken, userRole, userID }) => {
   const [activeTab, setActiveTab] = useUrlTab(SETTINGS_TABS, "logging-callbacks");
   const { t } = useTranslation();
   const [callbacks, setCallbacks] = useState<AlertingObject[]>([]);
@@ -426,7 +425,7 @@ const Settings: React.FC<SettingsPageProps> = ({ accessToken, userRole, userID, 
         : [...activeAlerts, alertName],
     );
   };
-  const slackAlertTypes = slackAlertKeys(agentChangeAlerts);
+  const slackAlertTypes = slackAlertKeys(agentChangeAlerts).filter((key) => key !== "region_outage_alerts");
 
   useEffect(() => {
     const fetchCallbacks = async () => {
@@ -687,20 +686,12 @@ const Settings: React.FC<SettingsPageProps> = ({ accessToken, userRole, userID, 
                   {slackAlertTypes.map((key, index) => (
                     <TableRow key={index}>
                       <TableCell>
-                        {key === "region_outage_alerts" && !premiumUser ? (
-                          <Button className="flex items-center justify-center">
-                            <a href="https://forms.gle/W3U4PZpJGFHWtHyA9" target="_blank">
-                              {t("loggingAndAlerts.alertTypes.enterpriseFeature")}
-                            </a>
-                          </Button>
-                        ) : (
-                          <Switch
-                            id="switch"
-                            name="switch"
-                            checked={activeAlerts.includes(key)}
-                            onCheckedChange={() => handleSwitchChange(key)}
-                          />
-                        )}
+                        <Switch
+                          id="switch"
+                          name="switch"
+                          checked={activeAlerts.includes(key)}
+                          onCheckedChange={() => handleSwitchChange(key)}
+                        />
                       </TableCell>
                       <TableCell className="whitespace-normal break-words">
                         <p>{t(alerts_to_UI_NAME[key])}</p>
@@ -741,10 +732,10 @@ const Settings: React.FC<SettingsPageProps> = ({ accessToken, userRole, userID, 
             </Card>
           </TabsContent>
           <TabsContent value="alerting-settings" keepMounted>
-            <AlertingSettings accessToken={accessToken} premiumUser={premiumUser} />
+            <AlertingSettings accessToken={accessToken} />
           </TabsContent>
           <TabsContent value="email-alerts" keepMounted>
-            <EmailSettings accessToken={accessToken} premiumUser={premiumUser} alerts={alerts} />
+            <EmailSettings accessToken={accessToken} alerts={alerts} />
           </TabsContent>
           <TabsContent value="ms-teams-alerts" keepMounted>
             <MSTeamsSettings accessToken={accessToken} userID={userID} userRole={userRole} alerts={alerts} />

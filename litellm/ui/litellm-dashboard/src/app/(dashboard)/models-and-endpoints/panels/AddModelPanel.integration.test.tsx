@@ -448,17 +448,16 @@ describe("AddModelPanel submit payload contract", () => {
     });
   });
 
-  it("mounts team_id only once the Team-BYOK switch is on", async () => {
-    const { user, fillRequired, submit } = await setup();
+  it("does not offer the Team-BYOK switch or send team_id", async () => {
+    const { fillRequired, submit } = await setup();
     await fillRequired();
-    await user.click(screen.getByRole("switch", { name: "Team-BYOK Model" }));
-    await screen.findByText("Select Team");
+    expect(screen.queryByRole("switch", { name: "Team-BYOK Model" })).not.toBeInTheDocument();
     await submit();
 
     expect(lastCreatedModel()).toStrictEqual({
       model_name: "gpt-4o",
       litellm_params: { ...alwaysMounted },
-      model_info: { ...baseModelInfo, team_id: undefined },
+      model_info: { ...baseModelInfo },
     });
   });
 });
